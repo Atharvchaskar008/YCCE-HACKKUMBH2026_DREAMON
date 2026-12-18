@@ -7,6 +7,7 @@ Serves the shell, dispatches feature runs, stores immutable results, exports
 them, and answers questions strictly from a selected run's measured facts.
 No network calls. No API key. Loopback only.
 """
+import gzip
 import json
 import os
 import re
@@ -200,6 +201,18 @@ class RunStore:
             except Exception:
                 pass
 
+    def load_demo(self, path):
+        """Keep the hosted baseline behind newer runs without writing it to /tmp."""
+        with gzip.open(path, "rt", encoding="utf-8") as source:
+            runs = json.load(source)
+        added = []
+        for run in runs:
+            rid = run["run_id"]
+            if rid not in self._mem:
+                self._mem[rid] = run
+                added.append(rid)
+        self._order[:0] = added
+
     def save(self, result):
         rid = result["run_id"]
         if rid in self._mem:
@@ -228,6 +241,7 @@ class RunStore:
                 "headline": r["headline"], "seed": r["seed"],
                 "started_utc": r["started_utc"], "duration_ms": r["duration_ms"],
                 "inputs_digest": r["inputs_digest"],
+                **({"demo": True} if r.get("demo") else {}),
             })
         return out
 
