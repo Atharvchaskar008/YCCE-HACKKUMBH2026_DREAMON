@@ -23,7 +23,7 @@ python server.py                 # then open http://127.0.0.1:8765
 
 ```bash
 python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42   # one-command evaluator
-python -m pytest tests/ -q                                             # 79 tests
+python -m pytest tests/ -q                                             # 81 tests
 python scripts/benchmark.py                                            # measured benchmarks
 ```
 
@@ -111,7 +111,7 @@ features/
 web/                   zero-build ES-module shell, SVG charts, evidence drawer
 data/                  cached offline fixtures with planted ground truth
 scripts/               benchmark.py, make_fixtures.py
-tests/                 79 unit, integration, negative and repeatability tests
+tests/                 81 unit, integration, negative and repeatability tests
 docs/                  architecture, contract, decisions, teammate guides
 ```
 

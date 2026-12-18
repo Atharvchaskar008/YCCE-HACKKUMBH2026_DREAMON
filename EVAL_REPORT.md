@@ -139,3 +139,18 @@ block. Change the FASTA and all four stages change.
 6. Inbreeding depression at 3.0 lethal equivalents (the mammalian median) drove
    every arm to certain extinction in this model; the shipped default is 0.5. The
    parameter is exposed and documented rather than hidden — see `docs/DECISIONS.md`.
+
+---
+
+## 7. Test suite
+
+`python -m pytest tests/ -q` — **81 passed, 0 failed** (114.9 s, clean run with no
+server already bound to port 8765).
+
+| File | Covers |
+|---|---|
+| `test_contract.py` | result shape, every metric cites a real source, determinism under a fixed seed, seed actually reaches the computation, no gate claims `met` without evidence, `volatile` restricted to timings, no null/empty table cells |
+| `test_genomics.py` | 12/12 planted locus recovery, synonymous separation, donor allele correctness, banded vs naive agreement, plus protein-FASTA / missing-header / too-short / bad-kmer / unrelated-sequence rejection |
+| `test_crispr.py` | 11/11 planted coordinate recovery with correct mismatch counts, 2/2 decoy flagging, high-risk guides excluded from the multiplex set, rejection table completeness, index-vs-exhaustive losslessness, plus short-guide / bad-PAM / lossy-index rejection |
+| `test_population.py` | the mandatory gate across three independent seeds, inbreeding reduction, Arm D never beating Arm C, He decline without intervention, no-survivors reporting `unknown` rather than 0, plus three negative paths |
+| `test_integration.py` | four-stage coupling, handoff values genuinely travelling between stages, namespaced citations, larger shock reducing capacity more, HTTP surface, immutable-run reproduction by digest, contract errors, grounded Q&A returning nothing for an unmatched question, and source files not being served |
