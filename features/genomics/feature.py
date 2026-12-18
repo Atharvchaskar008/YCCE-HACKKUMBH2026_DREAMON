@@ -11,6 +11,7 @@ import json
 import time
 from pathlib import Path
 
+from features.genomics.ancient import damage_profile
 from shared.bio import (
     AA_CLASS, CODON_TABLE, banded_nw, longest_orf, minimizer_anchors,
     naive_nw, parse_fasta, transition, translate,
@@ -165,6 +166,7 @@ def run(payload: dict) -> dict:
     # ---- codon-level classification, walking the ALIGNMENT in surrogate frame
     nonsyn, syn, frameshift_risk = [], [], []
     cols = list(zip(asur, atgt))
+    dmg = damage_profile(sur, tgt, cols)
     sur_to_col = {}
     p = 0
     for ci, (cs, _ct) in enumerate(cols):
@@ -258,6 +260,11 @@ def run(payload: dict) -> dict:
          "value": "stop(+2) + physicochemical class switch(+1) + 0.25 per changed base",
          "detail": "A transparent triage ordering for human review. It is NOT a pathogenicity "
                    "prediction and no clinical significance is implied."},
+        {"id": "GN-S11", "kind": "computation", "label": "Post-mortem deamination scan",
+         "value": (f"5' C->T: {dmg['ct_5p']}, 3' G->A: {dmg['ga_3p']}, "
+                   f"decay ratio: {dmg['decay_ratio']}, reclassified: {dmg['reclassified']}"),
+         "detail": (f"Terminal 10-bp rate={dmg['terminal_rate']}, pos-1 rate={dmg['pos1_rate']}, "
+                    f"interior C->T/G->A baseline={dmg['interior_rate']}.")},
     ]
 
     gt = DATA / "ground_truth.json"
@@ -298,6 +305,24 @@ def run(payload: dict) -> dict:
         {"id": "GN-M8", "label": "Alignment wall time", "value": round(align_ms, 1),
          "unit": "ms", "kind": "index", "note": f"{mode}, band {band_used}",
          "volatile": True, "cites": ["GN-S4"]},
+        {"id": "GN-M20", "label": "5' terminal C->T (first 10 bp)", "value": dmg["ct_5p"],
+         "unit": "sites", "kind": "count",
+         "note": "signature of 5' overhang cytosine deamination", "cites": ["GN-S11"]},
+        {"id": "GN-M21", "label": "3' terminal G->A (last 10 bp)", "value": dmg["ga_3p"],
+         "unit": "sites", "kind": "count",
+         "note": "complementary 3' deamination signature", "cites": ["GN-S11"]},
+        {"id": "GN-M22", "label": "Pos-1 vs interior decay ratio", "value": dmg["decay_ratio"],
+         "kind": "ratio",
+         "note": f"pos-1 rate {dmg['pos1_rate']} vs interior {dmg['interior_rate']}",
+         "cites": ["GN-S11"]},
+        {"id": "GN-M23", "label": "Substitutions reclassified as damage", "value": dmg["reclassified"],
+         "unit": "sites", "kind": "count",
+         "note": "discounted only when terminal rate exceeds interior baseline",
+         "cites": ["GN-S11"]},
+        {"id": "GN-M24", "label": "Damage-corrected identity", "value": dmg["corrected_identity"],
+         "unit": "%", "kind": "ratio",
+         "note": f"raw {dmg['raw_identity']}% before discounting terminal damage",
+         "cites": ["GN-S11", "GN-S5"]},
     ]
 
     tables = [
@@ -323,6 +348,8 @@ def run(payload: dict) -> dict:
                  or [["none", "unknown", "unknown", 0, "unknown", "unknown"]]},
     ]
 
+    int_pct = round((dmg["interior_rate"] if isinstance(dmg["interior_rate"], float) else 0.0) * 100.0, 2)
+    decay_pts = dmg["decay_curve"] or [[1, 0.0]]
     charts = [
         {"id": "GN-C1", "kind": "line",
          "label": f"Sliding-window divergence ({window} nt window, {step} nt step)",
@@ -333,6 +360,13 @@ def run(payload: dict) -> dict:
          "series": [{"name": "variants", "points": [
              ["nonsynonymous", len(nonsyn)], ["synonymous", len(syn)],
              ["indel events", len(indels)], ["transitions", ti], ["transversions", tv]]}]},
+        {"id": "GN-C3", "kind": "line",
+         "label": "Ancient-DNA terminal deamination decay curve",
+         "x_label": "distance from fragment end (bp)", "y_label": "deamination rate (%)",
+         "series": [
+             {"name": "5' C->T / 3' G->A", "points": decay_pts},
+             {"name": "interior baseline", "points": [[x, int_pct] for x, _ in decay_pts]},
+         ]},
     ]
 
     gates = [{
@@ -369,6 +403,8 @@ def run(payload: dict) -> dict:
             "Nonsyn/syn count ratio is not a dN/dS test - it is not normalised by site counts.",
             "No protein structure, conservation depth, or population frequency is consulted, "
             "so functional impact is a hypothesis for laboratory testing only.",
+            "Ancient-DNA metrics report a statistical signature consistent with post-mortem "
+            "deamination, not proof that any single base is damaged.",
             _provenance_note(s_src, t_src, sh, th),
         ],
         "gates": gates,
