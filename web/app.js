@@ -148,7 +148,9 @@ function navButton(f) {
 
 function renderRail() {
   const maps = $("nav-maps"), sci = $("nav-sci"), insp = $("nav-insp");
+  const mcp = $("nav-mcp");
   maps.replaceChildren(); sci.replaceChildren(); insp.replaceChildren();
+  if (mcp) mcp.replaceChildren();
   for (const id of MAPS) {
     const f = S.features.find((x) => x.id === id);
     if (f) maps.appendChild(navButton(f));
@@ -160,9 +162,9 @@ function renderRail() {
     id: "inspector", label: "Inspector",
     blurb: "Open any saved run, question it, export it.",
   }));
-  insp.appendChild(navButton({
-    id: "mcp", label: "Agency integration",
-    blurb: "Let a department's AI assistant call these modules directly.",
+  (mcp || insp).appendChild(navButton({
+    id: "mcp", label: "MCP server",
+    blurb: "Connect an AI assistant to these modules. Live protocol console inside.",
   }));
 }
 
