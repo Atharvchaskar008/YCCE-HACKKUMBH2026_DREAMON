@@ -1,10 +1,16 @@
 // Run with Node 22.7+ from the repository root: node --test tests/dashboard.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRail, corridorViews, labels, parentView, runView, searchRuns } from "../web/workspace.js";
+import { buildRail, corridorViews, dashboard, labels, parentView, runView, searchRuns } from "../web/workspace.js";
 
 // Minimal DOM for exercising the actual renderers and click handlers without a browser.
 class Element extends EventTarget {
+  constructor(tag) {
+    super();
+    this.tag = tag;
+  }
+  get lastChild() { return this.children.at(-1); }
+  prepend(...nodes) { this.children.unshift(...nodes); }
   children = [];
   dataset = {};
   attributes = {};
@@ -21,7 +27,7 @@ function mount(t) {
     ["collapse", "start-tools", "tools", "settings-link"].map(id => [id, new Element()])
   );
   globalThis.document = {
-    createElement: () => new Element(),
+    createElement: tag => new Element(tag),
     createElementNS: () => new Element(),
     getElementById: id => slots[id],
     querySelector: selector => selector === ".logo" ? new Element() : null,
@@ -53,6 +59,36 @@ test("sidebar buttons have accessible names and dispatch their own destination",
   }
   assert.deepEqual(visited.sort(), expected.sort());
   assert.deepEqual(slots["settings-link"].children.map(b => b.dataset.view), ["mcp", "settings"]);
+});
+
+test("dashboard cards display supplied counts and open the matching views", t => {
+  mount(t);
+  const host = new Element();
+  const visits = [];
+  const runs = Array.from({ length: 7 }, (_, i) => ({
+    feature: "habitat", run_id: "run-" + i, started_utc: "2026-12-01T10:00:00Z",
+  }));
+  const records = { tiger: {}, lion: {}, cat: {} };
+  const data = { rescue_margin: { wins: 3, trials: 5, rows: [] } };
+  dashboard(host, runs, records, data, view => visits.push(view), () => {});
+
+  const grid = host.children.find(node => node.className === "score-grid");
+  const expected = new Map([
+    ["Saved analyses", ["7", "history"]],
+    ["Species profiles", ["3", "species"]],
+    ["Climate sources", ["2", "habitat"]],
+    ["Pairing wins", ["3/5", "benchmarks"]],
+  ]);
+  assert.equal(grid.children.length, expected.size);
+  for (const card of grid.children) {
+    const name = card.attributes["aria-label"];
+    assert.ok(expected.has(name), name);
+    const [value, destination] = expected.get(name);
+    assert.equal(String(card.children.find(n => n.tag === "strong").textContent), value, name);
+    card.dispatchEvent(new Event("click"));
+    assert.deepEqual(visits.splice(0), [destination], name);
+    expected.delete(name);
+  }
 });
 
 test("all three corridor tabs keep Wildlife Corridors selected", () => {
