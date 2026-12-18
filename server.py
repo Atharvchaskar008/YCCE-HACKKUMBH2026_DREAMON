@@ -104,7 +104,7 @@ PRESETS = {
          "fields": {"surrogate_fasta": "real_data/genomics/panthera_tigris_TRPV3_cds.fasta",
                     "target_fasta": "real_data/genomics/felis_catus_TRPV3_cds.fasta"}},
         {"id": "mammoth-vs-elephant",
-         "label": "Woolly mammoth vs Asian elephant (real, NCBI MC1R)",
+         "label": "Woolly mammoth vs Asian elephant MC1R (real, NCBI)",
          "note": "Extinct-vs-surrogate pair. NCBI GenBank DQ648859.1 (Mammuthus primigenius "
                  "MC1R haplotype 2, protein ABG37011.1) vs DQ648866.1 (Elephas maximus MC1R, "
                  "protein ABG37018.1); both 954 nt CDS verified 100% against published proteins.",
