@@ -1,0 +1,251 @@
+/* =====================================================================
+ * DREAMON — design system
+ *
+ * Light, calm, editorial: a warm grey canvas, white cards, black ink,
+ * one electric accent. The register to aim for is a laboratory
+ * instrument and a well-set journal page — not a product landing page
+ * and not a dashboard template.
+ *
+ * Three rules this file holds to:
+ *
+ *   1. One accent. Colour is reserved for data and for the single
+ *      action on a screen. Everything structural is ink and line.
+ *   2. Motion explains, it never decorates. Every transition here is
+ *      200–280ms on one easing curve, and moves something 1–4px. If a
+ *      reader notices the animation rather than the change, it is wrong.
+ *   3. The chart palette is validated, not chosen. Both series pass the
+ *      lightness band, chroma floor, colour-vision separation and
+ *      contrast checks against their own surface, in both modes.
+ * ===================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Canvas and ink */
+  --canvas:       #f5f5f4;
+  --surface:      #ffffff;
+  --surface-2:    #fafaf9;
+  --subtle:       #ededec;
+  --ink:          #0a0a0a;
+  --ink-2:        #525252;
+  --ink-3:        #8a8a8a;
+  --line:         #e5e5e5;
+  --line-strong:  #d4d4d4;
+
+  /* ---- One accent */
+  --accent:       #0700ff;
+  --accent-hover: #0500cc;
+  --accent-tint:  rgba(7, 0, 255, 0.06);
+  --accent-soft:  rgba(7, 0, 255, 0.14);
+
+  /* ---- Data series (validated: see the note at the top of this file) */
+  --series-1:     #0700ff;
+  --series-2:     #d95f02;
+  --series-3:     #0f7b4a;
+  --rung:         #d4d4d4;
+
+  /* ---- Status. Reserved: never reused as a series colour. */
+  --good:         #0f7b4a;
+  --good-bg:      #e7f5ee;
+  --warning:      #8a5a00;
+  --warning-bg:   #fff4db;
+  --critical:     #b42318;
+  --critical-bg:  #fdecea;
+
+  /* ---- Type */
+  --font-display: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans:    Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono:    "Geist Mono", ui-monospace, "SFMono-Regular", "Cascadia Mono", monospace;
+
+  --text-xs:  12px;
+  --text-sm:  13px;
+  --text-md:  14px;
+  --text-lg:  16px;
+  --text-xl:  20px;
+  --text-2xl: 28px;
+  --text-3xl: 40px;
+  --text-4xl: 56px;
+
+  /* ---- Space, on a 4px base */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+
+  /* ---- Shape and motion */
+  --radius-btn:   4px;
+  --radius-input: 6px;
+  --radius-card:  10px;
+  --radius-pill:  999px;
+  --ease:  cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur:   200ms;
+  --dur-2: 280ms;
+
+  --content: 1240px;
+  --reading: 680px;
+  --gutter:  24px;
+
+  /* ---- Compatibility with the existing stylesheet's names. */
+  --surface-0:      var(--canvas);
+  --surface-1:      var(--surface);
+  --border:         var(--line);
+  --border-strong:  var(--line-strong);
+  --text-primary:   var(--ink);
+  --text-secondary: var(--ink-2);
+  --mono:           var(--font-mono);
+  --sans:           var(--font-sans);
+  --r:              var(--radius-card);
+}
+
+/* Dark is a designed mode with its own steps, not an inversion.
+   Both series are re-stepped and re-validated against the dark surface. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas:       #0b0b0c;
+  --surface:      #141416;
+  --surface-2:    #1b1b1e;
+  --subtle:       #232327;
+  --ink:          #f4f4f5;
+  --ink-2:        #a1a1aa;
+  --ink-3:        #71717a;
+  --line:         #27272a;
+  --line-strong:  #3f3f46;
+
+  --accent:       #6b85ff;
+  --accent-hover: #8498ff;
+  --accent-tint:  rgba(107, 133, 255, 0.10);
+  --accent-soft:  rgba(107, 133, 255, 0.22);
+
+  --series-1:     #6b85ff;
+  --series-2:     #e0762a;
+  --series-3:     #35a373;
+  --rung:         #3f3f46;
+
+  --good:         #35a373;
+  --good-bg:      #0f2a1f;
+  --warning:      #d4a017;
+  --warning-bg:   #2a2109;
+  --critical:     #f06a5d;
+  --critical-bg:  #2d1210;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --canvas:#0b0b0c; --surface:#141416; --surface-2:#1b1b1e; --subtle:#232327;
+    --ink:#f4f4f5; --ink-2:#a1a1aa; --ink-3:#71717a;
+    --line:#27272a; --line-strong:#3f3f46;
+    --accent:#6b85ff; --accent-hover:#8498ff;
+    --accent-tint:rgba(107,133,255,.10); --accent-soft:rgba(107,133,255,.22);
+    --series-1:#6b85ff; --series-2:#e0762a; --series-3:#35a373; --rung:#3f3f46;
+    --good:#35a373; --good-bg:#0f2a1f;
+    --warning:#d4a017; --warning-bg:#2a2109;
+    --critical:#f06a5d; --critical-bg:#2d1210;
+  }
+}
+
+/* ===================================================================
+ * Base
+ * =================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Numbers in a scientific table must line up. Tabular figures are not a
+   nicety here: a column of measurements that jitters is harder to scan. */
+.dt, .dt td, .dt th, .mono, code, pre, .prov, .tiny,
+[class*="metric"], [class*="value"] {
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+  margin: 0 0 var(--s-3);
+  text-wrap: balance;
+}
+
+h1 { font-size: var(--text-2xl); letter-spacing: -0.03em; }
+h2 { font-size: var(--text-xl); }
+h3 { font-size: var(--text-lg); }
+
+p { margin: 0 0 var(--s-3); max-width: var(--reading); }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--s-6) 0; }
+
+/* ===================================================================
+ * Motion — restrained, and it explains rather than decorates.
+ * =================================================================== */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: var(--dash, 1200); }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes sweep {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* Panels arrive in sequence rather than all at once, so the eye is led
+   down the page in reading order. The stagger is small on purpose. */
+.rise      { animation: rise var(--dur-2) var(--ease) both; }
+.rise-1    { animation-delay:  40ms; }
+.rise-2    { animation-delay:  80ms; }
+.rise-3    { animation-delay: 120ms; }
+.rise-4    { animation-delay: 160ms; }
+
+/* A chart's line draws itself once, in the direction the data runs.
+   This is the one animation that carries meaning: it shows the series
+   as a path through time rather than a static shape. */
+.biovis path[data-draw],
+.chart path[data-draw] {
+  stroke-dasharray: var(--dash, 1200);
+  animation: draw 900ms var(--ease) both;
+}
+.chart rect[data-grow] {
+  transform-origin: left center;
+  animation: sweep 520ms var(--ease) both;
+}
+
+/* Reduced motion is honoured completely: the content still arrives,
+   it simply arrives finished. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

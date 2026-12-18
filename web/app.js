@@ -162,6 +162,10 @@ function renderRail() {
     id: "inspector", label: "Inspector",
     blurb: "Open any saved run, question it, export it.",
   }));
+  insp.appendChild(navButton({
+    id: "browser", label: "Sequence browser",
+    blurb: "Read a sequence base by base, with composition and a copilot.",
+  }));
   (mcp || insp).appendChild(navButton({
     id: "mcp", label: "MCP server",
     blurb: "Connect an AI assistant to these modules. Live protocol console inside.",
@@ -210,6 +214,7 @@ async function selectView(id) {
   const host = $("view");
   host.replaceChildren();
   if (id === "inspector") return renderInspector(host);
+  if (id === "browser") return renderBrowser(host);
   if (id === "mcp") return renderMcp(host);
   return renderFeatureView(host, id);
 }
@@ -508,20 +513,27 @@ function showResult(run) {
   if (!host) return;
   host.replaceChildren();
 
-  host.appendChild(plainAnswer(run));
-  host.appendChild(labBriefing(run));
+  // Panels arrive in reading order rather than all at once. The stagger is
+  // ~40ms a step: enough to lead the eye, too small to feel like an effect.
+  const stagger = (node, i) => {
+    if (!node) return null;
+    node.classList.add("rise", "rise-" + Math.min(i, 4));
+    return node;
+  };
+  host.appendChild(stagger(plainAnswer(run), 1));
+  host.appendChild(stagger(labBriefing(run), 2));
   const fig = labFigures(run);
-  if (fig) host.appendChild(fig);
+  if (fig) host.appendChild(stagger(fig, 3));
 
   const m = meta(run.feature);
   const pair = (m.pair || [])
     .map((id) => (run.charts || []).find((c) => c.id === id))
     .filter(Boolean);
   if (pair.length === 2) {
-    host.appendChild(mapPlate(pair, m.pairHead || ["Before", "After"]));
+    host.appendChild(stagger(mapPlate(pair, m.pairHead || ["Before", "After"]), 3));
   }
 
-  host.appendChild(evidence(run, pair));
+  host.appendChild(stagger(evidence(run, pair), 4));
   const rb = $("remove-link"), rs = $("restore-link");
   if (rb) rb.disabled = !worstLink(run);
   if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
@@ -1416,4 +1428,54 @@ async function renderMcp(host) {
   lp.appendChild(outp);
   live.appendChild(lp);
   host.appendChild(live);
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Interactive sequence browser.
+ *
+ * web/inspector.js builds the base-by-base viewer, the composition
+ * readout and the copilot panel. It was written as its own screen and
+ * then left unreachable when the shell was rebuilt around a single
+ * view host, so the code was in the repository but nothing imported
+ * it. It is loaded lazily here, because it is the largest module in
+ * the front end and most sessions never open it.
+ * ------------------------------------------------------------------ */
+
+async function renderBrowser(host) {
+  host.replaceChildren();
+
+  const head = el("div", "viewhead");
+  head.appendChild(el("h1", null, "Read the sequence itself"));
+  head.appendChild(el("p", "lede",
+    "Upload a DNA file, or pick a cached one, and read it base by base. "
+    + "The composition figures are exact measurements of the file you gave it, "
+    + "including how much of it is unreadable \u2014 which is the number to check "
+    + "before drawing any conclusion from real sequence data."));
+  host.appendChild(head);
+
+  const mountPoint = el("div");
+  mountPoint.classList.add("rise");
+  host.appendChild(mountPoint);
+
+  // The print target lives outside the view host so re-rendering the view
+  // does not destroy a report mid-export.
+  let printHost = $("print-report");
+  if (!printHost) {
+    printHost = el("div", "print-only");
+    printHost.id = "print-report";
+    document.body.appendChild(printHost);
+  }
+
+  try {
+    const mod = await import("./inspector.js");
+    await mod.mountInspector(mountPoint, printHost);
+  } catch (e) {
+    const b = el("div", "banner err");
+    b.appendChild(el("b", null, "The sequence browser did not load. "));
+    b.appendChild(document.createTextNode(
+      "web/inspector.js reported: " + (e && e.message ? e.message : e)
+      + ". Every other view is unaffected."));
+    mountPoint.appendChild(b);
+  }
 }
