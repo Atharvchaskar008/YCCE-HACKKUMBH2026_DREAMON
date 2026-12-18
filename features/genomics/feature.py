@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from features.constraint.scorer import apply_constraint
+from features.constraint.track import conservation_evidence
 from features.genomics.ancient import damage_profile
 from shared.bio import (
     AA_CLASS, CODON_TABLE, GENETIC_CODES, banded_nw, longest_orf, minimizer_anchors,
@@ -429,6 +430,11 @@ def run(payload: dict) -> dict:
                    "yes" if d["length"] % 3 == 0 else "NO - frameshift"] for d in indels[:25]]
                  or [["none", "unknown", "unknown", 0, "unknown", "unknown"]]},
     ]
+
+    source, coverage, conservation = conservation_evidence(sur, orf_start, code_name, nonsyn)
+    cites.append(source)
+    metrics.append(coverage)
+    tables.append(conservation)
 
     int_pct = round((dmg["interior_rate"] if isinstance(dmg["interior_rate"], float) else 0.0) * 100.0, 2)
     decay_pts = dmg["decay_curve"] or [[1, 0.0]]

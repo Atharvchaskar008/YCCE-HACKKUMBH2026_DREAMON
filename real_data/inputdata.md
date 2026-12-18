@@ -159,3 +159,47 @@ above 1 again.
 python -c "import urllib.request as u; print(u.urlopen('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=M99452.1&rettype=fasta&retmode=text').read().decode())"
 python -m pytest -q tests/test_genetic_code.py
 ```
+
+## 5. Zoonomia conservation evidence for nuclear coding sequences
+
+The [Zoonomia project](https://zoonomiaproject.org/the-white-paper/) provides a
+[241-placental-mammal alignment and basewise conservation track](https://genome.ucsc.edu/cgi-bin/hgTrackUi?db=hg38&g=cons241way).
+We cached the [UCSC phyloP241wayBW bigWig](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/cactus241way/cactus241way.phyloP.bw)
+for the coding exons below on 2026-12-18 UTC. The reference assembly is human
+GRCh38/hg38. The UCSC `ncbiRefSeqSelect` annotation timestamp is 2025-08-13T08:30:41.
+Coordinates are zero-based and end-exclusive. The intervals span introns, but
+only coding bases are stored.
+
+| File | Gene and RefSeq transcript | hg38 CDS span and strand | Scored bases | Projected codons / local codons |
+|---|---|---|---:|---|
+| `real_data/constraint/phyloP241wayBW.json` | TRPV3 · `NM_145068.4` | `chr17:3513916-3554850` (−) | 2,373 | lion 786/792, cat 786/792, tiger 758/785 |
+| Same file | MC1R · `NM_002386.4` | `chr16:89919258-89920212` (+) | 954 | Asian elephant 300/318, woolly mammoth 304/318 |
+
+Cache SHA-256 (first 16 characters) `d8d144accf834a26`. Each locus stores a
+chromosome and a map from coding exon start to an array in increasing genomic
+order. Array offset zero is the first base at that coordinate. A missing score
+is null. The source bigWig has no `chrM` chromosome, so the mitochondrial CYTB
+records have no projection.
+
+### Re-fetch and interpret the scores
+
+Run `python scripts/cache_zoonomia.py` from the repository root with network
+access. It queries [UCSC's API](https://api.genome.ucsc.edu/) for the RefSeq
+exons, hg38 sequence and phyloP values. It sends only public reference
+coordinates and track identifiers. Normal analyses run entirely offline.
+
+The builder translates the spliced reference in transcript order and aligns
+each local protein to it using Python's SequenceMatcher with autojunk disabled.
+It retains identical blocks and equal-length internal replacements, leaving
+length-changing blocks unmapped. Each stored triple gives the local codon
+start, exclusive end and corresponding reference codon start. The lookup uses
+the SHA-256 of the complete normalized local CDS. A FASTA header alone cannot
+establish coverage.
+
+GN-T4 lists the three reference positions in transcript order and reports the
+mean of their signed phyloP scores when all three are available. This is a
+projection through an ortholog, not a direct measurement in the animal or
+a calibrated probability of functional impact. GN-M25 and GN-S13 identify the
+source counts across all nonsynonymous changes. An uncovered codon uses the
+local three-felid tier where available and otherwise reports `unknown`.
+GN-T1 retains its original ranking so stored analyses remain comparable.
