@@ -92,8 +92,9 @@ FEATURES = {
 DEFAULT_FEATURE = "habitat"
 
 # Static files we are willing to serve, by prefix.
-STATIC_PREFIXES = ("web/", "features/", "data/", "real_data/")
-STATIC_SUFFIXES = (".html", ".js", ".css", ".json", ".svg", ".map", ".fasta", ".csv", ".txt")
+STATIC_PREFIXES = ("web/", "features/", "data/", "real_data/", "field/")
+STATIC_SUFFIXES = (".html", ".js", ".css", ".json", ".svg", ".map", ".fasta",
+                   ".csv", ".txt", ".webmanifest", ".png")
 
 
 
@@ -516,6 +517,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fail(404, "no_such_figure", str(e))
             t["plain_english"] = narrate_trail(t)
             return self._send(200, t)
+        # Two doors, no authentication. /start offers the choice; /field is
+        # the phone view. The dashboard keeps "/" so nothing that links to it
+        # breaks, and nothing under web/ had to change.
+        if path in ("/start", "/start/"):
+            return self._file("field/start.html")
+        if path in ("/field", "/field/"):
+            return self._file("field/index.html")
         if path == "/api/labguide":
             return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":
@@ -549,6 +557,9 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         if target.suffix == ".js":
             ctype = "text/javascript"
+        elif target.suffix == ".webmanifest":
+            # Browsers refuse a manifest served as anything else.
+            ctype = "application/manifest+json"
         self._send(200, target.read_bytes(), f"{ctype}; charset=utf-8")
 
     # -- POST
