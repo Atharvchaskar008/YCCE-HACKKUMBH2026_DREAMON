@@ -31,6 +31,7 @@ from features.inspector.feature import inspect_and_simulate  # noqa: E402
 from features.inspector.copilot import ask_copilot, SUGGESTED_QUESTIONS  # noqa: E402
 from features.inspector.evidence import search_europe_pmc  # noqa: E402
 from shared.narrate import narrate, lab_guide, LAB_GUIDE  # noqa: E402
+from shared.provenance import figure_ids, narrate as narrate_trail, trail  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
@@ -496,6 +497,25 @@ class Handler(BaseHTTPRequestHandler):
                               if not r["uri"].startswith("dreamon://runs/")],
                 "docs": "/docs/MCP_SERVER.md",
             })
+        if path.startswith("/api/provenance/"):
+            rest = path[len("/api/provenance/"):].strip("/")
+            parts = rest.split("/", 1)
+            run = STORE.get(parts[0]) if parts and parts[0] else None
+            if not run:
+                return self._fail(404, "no_such_run",
+                                  f"no saved run {parts[0]!r}" if parts else
+                                  "give a run id and a figure id")
+            if len(parts) < 2 or not parts[1]:
+                # Listing what CAN be asked for is more useful than an error.
+                return self._send(200, {"run_id": run["run_id"],
+                                        "feature": run.get("feature"),
+                                        "figures": figure_ids(run)})
+            try:
+                t = trail(run, parts[1])
+            except ValueError as e:
+                return self._fail(404, "no_such_figure", str(e))
+            t["plain_english"] = narrate_trail(t)
+            return self._send(200, t)
         if path == "/api/labguide":
             return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":

@@ -60,6 +60,7 @@ sys.path.insert(0, str(ROOT))
 import server as dreamon  # noqa: E402
 from shared.envelope import CONTRACT_VERSION, SCHEMA_RESULT, Timer, wrap  # noqa: E402
 from shared.narrate import deterministic_briefing, narrate  # noqa: E402
+from shared.provenance import figure_ids, narrate as narrate_trail, trail  # noqa: E402
 
 SERVER_NAME = "dreamon"
 SERVER_VERSION = "1.1.0"
@@ -288,6 +289,31 @@ TOOLS = [
         },
     },
     {
+        "name": "explain_figure",
+        "feature": None,
+        "title": "Show where one number came from",
+        "description": (
+            "Walk the chain backwards from a single figure in a saved run to the files "
+            "it came from: the input accessions, the method and its parameters, the "
+            "eligibility criteria that applied and what each one removed, what the "
+            "figure does not claim, and the seed and digest that reproduce it. Use "
+            "this whenever you are about to quote a number - it is how you can say "
+            "where the number came from rather than only what it is. Omit figure_id "
+            "to list the figures a run reports."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "run_id": {"type": "string",
+                           "description": "The run_id returned by any DREAMON tool."},
+                "figure_id": {"type": "string",
+                              "description": "A metric id such as GN-M1. Omit to list "
+                                             "what this run reports."},
+            },
+            "required": ["run_id"],
+        },
+    },
+    {
         "name": "list_runs",
         "feature": None,
         "title": "List saved runs",
@@ -460,6 +486,38 @@ def call_tool(name: str, args: dict) -> dict:
             body += ["", "NOTE: this host has no writable disk, so runs are kept in memory "
                          "for the life of the process only."]
         return {"content": [{"type": "text", "text": "\n".join(body)}]}
+
+    if name == "explain_figure":
+        rid = (args or {}).get("run_id")
+        run = dreamon.STORE.get(rid)
+        if not run:
+            raise ValueError(f"no saved run {rid!r}. Call list_runs to see what exists.")
+        fid = (args or {}).get("figure_id")
+        if not fid:
+            ids = figure_ids(run)
+            return {"content": [{"type": "text", "text":
+                    f"Run {rid} reports these figures: {', '.join(ids)}. "
+                    f"Ask again with one of them as figure_id."}]}
+        t = trail(run, fid)
+        lines = [f"# Where {t['figure']['label']} came from", "", narrate_trail(t), ""]
+        if t["came_from"]:
+            lines += ["## Inputs"]
+            lines += [f"- {c['label']}: {c['value']}" for c in t["came_from"]]
+        if t["computed_by"]:
+            lines += ["", "## Method"]
+            lines += [f"- {c['label']}: {c['value']}" for c in t["computed_by"]]
+        if t["filtered_out"]:
+            lines += ["", "## Excluded on the way (declared before the run)"]
+            lines += [f"- {e['id']}: removed {e['removed']} {e['unit']} - {e['reason']}"
+                      for e in t["filtered_out"]]
+        if t["does_not_claim"]:
+            lines += ["", "## What this figure does NOT claim"]
+            lines += [f"- {x}" for x in t["does_not_claim"][:4]]
+        r = t["reproduce"]
+        lines += ["", "## Reproduce",
+                  f"seed {r['seed']} | digest {r['inputs_digest']} | {r['engine']}"]
+        return {"content": [{"type": "text", "text": "\n".join(lines)}],
+                "structuredContent": t}
 
     if name == "explain_run":
         rid = (args or {}).get("run_id")
