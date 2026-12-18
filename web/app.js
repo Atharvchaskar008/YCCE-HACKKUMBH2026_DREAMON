@@ -1550,9 +1550,13 @@ async function renderOverview(host) {
       + "the habitat model under a warmer climate, which sets the carrying capacity "
       + "the population simulation runs inside. Genetics tools and habitat tools both "
       + "exist; they do not talk to each other. The coupling is the point."));
+    // The empty half of this card is filled by the thing the card is about:
+    // the four stages and the quantity each one hands to the next. A diagram
+    // that states the hand-off is worth more here than a decorative shape.
+    c.appendChild(chainDiagram());
     const f = el("div", "bento-foot");
     f.appendChild(el("span", null, "Coupled workbench"));
-    f.appendChild(el("span", "bento-go", "->"));
+    f.appendChild(el("span", "bento-go", "\u2192"));
     c.appendChild(f);
   }, () => selectView("pipeline")));
 
@@ -1578,7 +1582,7 @@ async function renderOverview(host) {
       + "tiger records on Copernicus elevation and ERA5 2023 weather."));
     const f = el("div", "bento-foot");
     f.appendChild(el("span", null, "Compare two genes"));
-    f.appendChild(el("span", "bento-go", "->"));
+    f.appendChild(el("span", "bento-go", "\u2192"));
     c.appendChild(f);
   }, () => selectView("genomics")));
 
@@ -1592,7 +1596,7 @@ async function renderOverview(host) {
       + "so it cannot invent one. There is a live protocol console inside."));
     const f = el("div", "bento-foot");
     f.appendChild(el("span", null, "MCP server"));
-    f.appendChild(el("span", "bento-go", "->"));
+    f.appendChild(el("span", "bento-go", "\u2192"));
     c.appendChild(f);
   }, () => selectView("mcp")));
 
@@ -1619,7 +1623,7 @@ async function renderOverview(host) {
       c.appendChild(el("p", "bento-body", QUESTION[f.id] || f.blurb || ""));
       const ft = el("div", "bento-foot");
       ft.appendChild(el("span", null, "Open"));
-      ft.appendChild(el("span", "bento-go", "->"));
+      ft.appendChild(el("span", "bento-go", "\u2192"));
       c.appendChild(ft);
     }, () => selectView(f.id)));
   }
@@ -1632,7 +1636,7 @@ async function renderOverview(host) {
       + "unreadable \u2014 the number to check before drawing any conclusion."));
     const ft = el("div", "bento-foot");
     ft.appendChild(el("span", null, "Open"));
-    ft.appendChild(el("span", "bento-go", "->"));
+    ft.appendChild(el("span", "bento-go", "\u2192"));
     c.appendChild(ft);
   }, () => selectView("browser")));
 
@@ -1647,4 +1651,64 @@ async function renderOverview(host) {
     + "experimental cutting. A value shown as \u201cunknown\u201d is genuinely unmeasured "
     + "and is never counted as zero."));
   host.appendChild(note);
+}
+
+
+/** The four stages, and what each hands forward. Inline SVG so it prints,
+ *  works offline, and takes the page's own ink. */
+function chainDiagram() {
+  const NS = "http://www.w3.org/2000/svg";
+  const stages = [
+    ["Genomics",   "candidate loci"],
+    ["CRISPR",     "safe edit set"],
+    ["Habitat",    "carrying capacity"],
+    ["Population", "survival odds"],
+  ];
+  const W = 760, H = 112, pad = 6;
+  const colW = (W - pad * 2) / stages.length;
+
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label",
+    "Four stages in order: genomics hands candidate loci to CRISPR, which hands a safe "
+    + "edit set to habitat, which hands a carrying capacity to the population simulation.");
+  svg.setAttribute("class", "chain");
+
+  const mk = (t, a) => { const n = document.createElementNS(NS, t);
+    for (const k in a) n.setAttribute(k, a[k]); svg.appendChild(n); return n; };
+
+  stages.forEach(([name, hands], i) => {
+    const x = pad + i * colW;
+    const cx = x + colW / 2;
+
+    mk("rect", { x: x + 4, y: 26, width: colW - 8, height: 34, rx: 6,
+      fill: "var(--surface-2)", stroke: "var(--line)" });
+
+    const label = mk("text", { x: cx, y: 47, "text-anchor": "middle",
+      fill: "var(--ink)", "font-size": 12.5, "font-weight": 500 });
+    label.textContent = name;
+
+    const sub = mk("text", { x: cx, y: 78, "text-anchor": "middle",
+      fill: "var(--ink-3)", "font-size": 10.5 });
+    sub.textContent = hands;
+
+    // The arrow is the hand-off, so it is drawn in the accent: it is the
+    // only thing on this diagram that is an assertion about the system.
+    if (i < stages.length - 1) {
+      const ax = x + colW - 2;
+      mk("line", { x1: ax - 2, y1: 43, x2: ax + 6, y2: 43,
+        stroke: "var(--accent)", "stroke-width": 1.5, "stroke-linecap": "round" });
+      mk("path", { d: `M${ax + 3} 40 L${ax + 7} 43 L${ax + 3} 46`, fill: "none",
+        stroke: "var(--accent)", "stroke-width": 1.5,
+        "stroke-linecap": "round", "stroke-linejoin": "round" });
+    }
+  });
+
+  const cap = mk("text", { x: pad, y: 103, fill: "var(--ink-3)", "font-size": 10 });
+  cap.textContent = "each stage is constrained by what the one before it found";
+
+  const box = el("div", "chain-wrap");
+  box.appendChild(svg);
+  return box;
 }
