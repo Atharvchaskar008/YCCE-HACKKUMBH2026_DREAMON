@@ -893,12 +893,37 @@ function questionBox(run) {
       out.replaceChildren();
       const a = el("div", "ans");
       a.appendChild(el("div", null, res.answer));
+      // FINDING, TITLE, RUN and the numbered assumption/limitation ids are
+      // handles this code invented to make those parts of the run quotable.
+      // They point at no citation, so rendering them as links would promise
+      // evidence that does not exist.
+      const SYNTHETIC = /^(FINDING|TITLE|RUN|ASSUMPTION-\d+|LIMITATION-\d+)$/;
       for (const f of res.facts) {
         const d = el("div", "fact");
         d.appendChild(document.createTextNode(`${f.text} `));
-        d.appendChild(citeLink(f.id));
+        if (!SYNTHETIC.test(f.id)) d.appendChild(citeLink(f.id));
         for (const cid of f.cites) if (cid !== f.id) d.appendChild(citeLink(cid));
         a.appendChild(d);
+      }
+      // When the run cannot answer, the server sends back what it CAN be
+      // asked instead. Offering those as one click is the difference between
+      // a dead end and a usable panel.
+      if (res.suggestions && res.suggestions.length) {
+        const sg = el("div", "ask-suggest");
+        sg.appendChild(el("span", "tiny muted", "Try one of these:"));
+        const row = el("div", "ask-chips");
+        for (const q of res.suggestions) {
+          const chip = el("button", "chip", q);
+          chip.type = "button";
+          chip.addEventListener("click", () => {
+            ta.value = q;
+            ta.focus();
+            ask();
+          });
+          row.appendChild(chip);
+        }
+        sg.appendChild(row);
+        a.appendChild(sg);
       }
       if (res.notice) a.appendChild(el("p", "tiny muted", res.notice));
       out.appendChild(a);

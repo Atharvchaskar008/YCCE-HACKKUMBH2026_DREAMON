@@ -264,6 +264,15 @@ def tokens(text):
 def build_facts(run):
     """Flatten a run into quotable facts, each carrying its citation IDs."""
     facts = []
+    # The headline is the single most useful sentence a run produces, and it
+    # was not searchable at all - so the most natural question anybody asks,
+    # "what did this find", matched nothing.
+    if run.get("headline"):
+        facts.append({"kind": "finding", "id": "FINDING",
+                      "text": run["headline"], "cites": []})
+    if run.get("title"):
+        facts.append({"kind": "finding", "id": "TITLE",
+                      "text": f"This run is a {run['title']}.", "cites": []})
     for m in run.get("metrics", []):
         unit = f" {m['unit']}" if m.get("unit") else ""
         txt = f"{m['label']}: {m['value']}{unit}."
@@ -296,6 +305,46 @@ def build_facts(run):
     return facts
 
 
+# Ordinary ways of asking, mapped to the kind of fact that answers them.
+# Pure keyword overlap cannot do this: "what did this find" shares no word with
+# any fact, and "is this real data" matched a limitation about habitat loss
+# being gradual, because both contain "real".
+INTENTS = [
+    (("find", "found", "result", "results", "outcome", "conclusion", "summary",
+      "summarise", "summarize", "happened", "say", "says", "showing", "shows"),
+     ("finding",)),
+    (("not", "claim", "claims", "caveat", "caveats", "limitation", "limitations",
+      "weakness", "weaknesses", "wrong", "trust", "careful"),
+     ("limitation",)),
+    (("assume", "assumed", "assumption", "assumptions", "assuming"),
+     ("assumption",)),
+    (("real", "synthetic", "fake", "genuine", "source", "sources", "provenance",
+      "where", "data", "dataset", "came", "download", "downloaded"),
+     ("source", "provenance", "limitation")),
+    (("reliable", "reliability", "confident", "confidence", "proof", "proven",
+      "verified", "check", "checks", "gate", "gates", "valid", "validated"),
+     ("gate", "finding")),
+    (("reproduce", "reproducible", "seed", "digest", "rerun", "again", "same"),
+     ("provenance",)),
+    (("fast", "slow", "speed", "time", "took", "duration", "performance"),
+     ("provenance", "metric")),
+]
+
+
+def _intent_kinds(qtokens):
+    """Which fact kinds this phrasing reaches for, best first.
+
+    Order matters: a question about reliability wants the scientific gate
+    before it wants the headline, so the weight falls off along the tuple.
+    """
+    weights = {}
+    for words, ks in INTENTS:
+        if qtokens & set(words):
+            for rank, kind in enumerate(ks):
+                weights[kind] = max(weights.get(kind, 0.0), 1.0 - 0.3 * rank)
+    return weights
+
+
 def answer(run, question):
     """Deterministic local retrieval. Quoted measured facts only. No model, no key."""
     q = set(tokens(question))
@@ -303,28 +352,50 @@ def answer(run, question):
         return {"answer": "Ask about a number, a source, an assumption or a gate in this run.",
                 "facts": [], "question": question, "run_id": run["run_id"], "method": "local-retrieval"}
 
+    wanted = _intent_kinds(q)
+    all_facts = build_facts(run)
     scored = []
-    for f in build_facts(run):
+    for f in all_facts:
         ft = tokens(f["text"]) + tokens(f["id"])
         if not ft:
             continue
         overlap = q & set(ft)
-        if not overlap:
+        intent_weight = wanted.get(f["kind"], 0.0)
+        if not overlap and not intent_weight:
             continue
         # favour facts that cover more of the question, shorter facts break ties
         score = len(overlap) / len(q) + 0.15 * len(overlap) - 0.0005 * len(f["text"])
+        # A fact of the kind the question reaches for outranks one that merely
+        # shares a word with it.
+        score += 1.2 * intent_weight
+        if f["id"] == "FINDING":
+            score += 0.3          # the headline is the answer more often than not
+        elif f["id"] == "TITLE":
+            score -= 1.5          # knowing which module ran is almost never the answer
         scored.append((score, f))
 
     scored.sort(key=lambda p: (-p[0], p[1]["id"]))
     top = [f for _, f in scored[:6]]
 
     if not top:
+        # Deliberately returns no facts. Showing the headline here would be
+        # worse than showing nothing: a reader who asked something this run
+        # cannot answer - "how many tigers are left in India" - would see a
+        # measured figure underneath their question and read it as the answer.
+        # Saying plainly what can be asked instead is the honest help.
         return {
-            "answer": ("This run holds no measured fact matching that question. "
-                       "It is not refused for safety - the number simply was not computed. "
-                       "Nothing is inferred beyond the run."),
+            "answer": ("Nothing in this run answers that. It was not computed, rather "
+                       "than withheld - this answers only from what this run measured, "
+                       "and never from outside it. Try asking what it found, what it "
+                       "does not claim, what it assumed, whether the data is real, or "
+                       "how to reproduce it."),
             "facts": [], "question": question, "run_id": run["run_id"],
             "method": "local-retrieval",
+            "suggestions": ["What did this find?", "What does this not claim?",
+                            "What did it assume?", "Is this real data or synthetic?",
+                            "Can I reproduce it?"],
+            "notice": ("Deterministic keyword retrieval over this run's stored facts. "
+                       "No language model, no key, no inference."),
         }
     return {
         "answer": "Answering only from run " + run["run_id"] + ". Matching measured facts:",
