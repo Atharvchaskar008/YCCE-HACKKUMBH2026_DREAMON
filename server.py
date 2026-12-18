@@ -47,6 +47,11 @@ def _default_runs_dir() -> Path:
 
 
 RUNS_DIR = _default_runs_dir()
+DEMO_BUNDLE = ROOT / "data" / "dashboard-demo.json.gz"
+
+
+def _is_serverless() -> bool:
+    return bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
 MAX_BODY = 8 * 1024 * 1024  # 8 MiB; FASTA uploads are small by policy
 
 FEATURES = {
@@ -170,18 +175,45 @@ class RunStore:
                 self._order.append(r["run_id"])
             except Exception:
                 pass
+        # On a serverless host the baseline has to be loaded here, because the
+        # platform does not reliably import api/index.py as the module that
+        # serves a request - the same trap that once left RUNS_DIR pointing at
+        # a read-only directory. Locally a fresh store stays empty, which is
+        # what the hosted-history test asserts and what a developer expects.
+        if _is_serverless():
+            self.load_demo()
 
-    def load_demo(self, path):
-        """Keep the hosted baseline behind newer runs without writing it to /tmp."""
-        with gzip.open(path, "rt", encoding="utf-8") as source:
-            runs = json.load(source)
+    def load_demo(self, path=None):
+        """Keep the hosted baseline behind newer runs without writing it to /tmp.
+
+        Called from __init__ as well as from the serverless entry point. The
+        entry point alone is not enough: the host does not reliably import
+        api/index.py as the module that serves a request, which is the same
+        trap that once left RUNS_DIR pointing at a read-only directory. Doing
+        it here means the baseline is present whichever module is loaded.
+        """
+        path = Path(path) if path else DEMO_BUNDLE
+        if not path.is_file():
+            return 0
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as source:
+                runs = json.load(source)
+        except (OSError, ValueError):
+            # A missing or unreadable baseline is not worth failing a request
+            # over - the dashboard simply opens empty, as it did before.
+            return 0
+        if not isinstance(runs, list):
+            return 0
         added = []
         for run in runs:
-            rid = run["run_id"]
-            if rid not in self._mem:
+            if not isinstance(run, dict):
+                continue
+            rid = run.get("run_id")
+            if rid and rid not in self._mem:
                 self._mem[rid] = run
                 added.append(rid)
         self._order[:0] = added
+        return len(added)
 
     def save(self, result):
         rid = result["run_id"]
