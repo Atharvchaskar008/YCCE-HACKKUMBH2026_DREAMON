@@ -44,7 +44,7 @@ def _parse(payload):
     cfg = {
         "founders": _num(payload, "founders", 12, 2, 500, int),
         "generations": _num(payload, "generations", 50, 1, 200, int),
-        "replicates": _num(payload, "replicates", 40, 2, 200, int),
+        "replicates": _num(payload, "replicates", 20, 2, 200, int),
         "loci": _num(payload, "loci", 20, 1, 200, int),
         "carrying_capacity": _num(payload, "carrying_capacity", 120, 4, 100000, int),
         "growth_rate": _num(payload, "growth_rate", 1.6, 1.0001, 5.0),
@@ -85,18 +85,22 @@ def _effective_size(n, sex_ratio):
     return (4.0 * m * f) / (m + f)
 
 
-def _expected_he(genotypes):
-    """Mean expected heterozygosity across loci from allele identity counts."""
+def _expected_he(genotypes, n_alleles):
+    """
+    Mean expected heterozygosity across loci, from allele-identity frequencies.
+    Vectorised: a single bincount over (locus * n_alleles + allele) rather than
+    one np.unique per locus, which was the simulator's hot spot.
+    """
     if genotypes.shape[0] == 0:
         return 0.0
     n, L, _ = genotypes.shape
-    tot = 0.0
-    for l in range(L):
-        a = genotypes[:, l, :].ravel()
-        _, counts = np.unique(a, return_counts=True)
-        p = counts / counts.sum()
-        tot += 1.0 - float((p * p).sum())
-    return tot / L
+    li = np.repeat(np.arange(L), 2 * n)
+    al = genotypes.transpose(1, 0, 2).reshape(L, -1).ravel()
+    counts = np.bincount(li * n_alleles + al, minlength=L * n_alleles
+                         ).reshape(L, n_alleles).astype(np.float64)
+    tot = counts.sum(axis=1, keepdims=True)
+    p = np.divide(counts, tot, out=np.zeros_like(counts), where=tot > 0)
+    return float((1.0 - (p * p).sum(axis=1)).mean())
 
 
 def _simulate(cfg, arm, rep):
@@ -105,7 +109,8 @@ def _simulate(cfg, arm, rep):
 
     N0, L = cfg["founders"], cfg["loci"]
     # founder genotypes: every founder allele is distinct -> maximal starting He
-    geno = np.arange(N0 * L * 2, dtype=np.int32).reshape(N0, L, 2)
+    n_alleles = N0 * 2            # distinct allele ids per locus, fixed for the run
+    geno = np.stack([np.arange(n_alleles, dtype=np.int32).reshape(N0, 2)] * L, axis=1)
     # deleterious loci carry a damaged allele state (-1) in the target population
     del_loci = np.arange(min(cfg["deleterious_load"], L))
     damaged = np.zeros((N0, L), dtype=bool)
@@ -115,7 +120,7 @@ def _simulate(cfg, arm, rep):
     kin = np.full((N0, N0), 0.0)
     np.fill_diagonal(kin, 0.5)          # unrelated, non-inbred founders
 
-    he0 = _expected_he(geno)
+    he0 = _expected_he(geno, n_alleles)
     capacity = cfg["k_warmed"] if arm == "D" else cfg["carrying_capacity"]
     stress = cfg["thermal_stress"] if arm == "D" else 0.0
     rescue_on = arm in ("C", "D")
@@ -180,21 +185,43 @@ def _simulate(cfg, arm, rep):
             sires = rng.choice(males, size=n_next)
             dams = rng.choice(females, size=n_next)
         else:
-            # minimum-kinship optimal contribution: for each dam, the least
-            # related available sire, cycling so contribution stays even.
+            # Minimum-kinship optimal contribution, vectorised.
+            # Each dam ranks every sire least-related first (argsort on her kinship
+            # row). Offspring i goes to dam (i mod n_dams); the rank it draws from
+            # advances with each full pass over the dams, so contribution stays
+            # even while still always preferring the least-related available sire.
             sub = kin[np.ix_(females, males)]
-            order = np.argsort(sub, axis=1)          # least related first
-            use = np.zeros(len(males), dtype=np.int64)
-            sires, dams = [], []
-            for i in range(n_next):
-                d = int(females[i % len(females)])
-                row = order[i % len(females)]
-                pick = min(row, key=lambda c: (use[c], float(sub[i % len(females), c])))
-                use[pick] += 1
-                sires.append(int(males[pick]))
-                dams.append(d)
-            sires = np.array(sires)
-            dams = np.array(dams)
+            order = np.argsort(sub, axis=1, kind="stable")   # least related first
+            idx = np.arange(n_next)
+            dam_slot = idx % len(females)
+            dams = females[dam_slot]
+
+            # Optimal contribution: every offspring takes the least-related sire
+            # that still has capacity. Walk rank 0,1,2,... and fill greedily, so
+            # the loop runs once per rank (<= n_males) rather than once per
+            # offspring, and no sire exceeds an even share of the matings.
+            cap = max(1, -(-n_next // len(males)))        # ceil, even contribution
+            used = np.zeros(len(males), dtype=np.int64)
+            chosen = np.full(n_next, -1, dtype=np.int64)
+            for r in range(len(males)):
+                todo = np.flatnonzero(chosen < 0)
+                if todo.size == 0:
+                    break
+                want = order[dam_slot[todo], r]
+                # accept in order so the per-sire cap is respected deterministically
+                for sire_col in np.unique(want):
+                    slots = todo[want == sire_col]
+                    free = cap - used[sire_col]
+                    if free <= 0:
+                        continue
+                    take = slots[:free]
+                    chosen[take] = sire_col
+                    used[sire_col] += take.size
+            # anything still unassigned (cap exhausted) falls back to least related
+            leftover = np.flatnonzero(chosen < 0)
+            if leftover.size:
+                chosen[leftover] = order[dam_slot[leftover], 0]
+            sires = males[chosen]
 
         # ---- inheritance: one allele per parent per locus
         pick_s = rng.integers(0, 2, size=(n_next, L))
@@ -216,7 +243,7 @@ def _simulate(cfg, arm, rep):
 
         geno, damaged, kin, n = child, child_damaged, new_kin, n_next
         census.append(n)
-        he_series.append(_expected_he(geno))
+        he_series.append(_expected_he(geno, n_alleles))
         f_series.append(float(np.mean(np.diag(kin) * 2.0 - 1.0)))
 
     return {
@@ -269,7 +296,14 @@ def run(payload: dict) -> dict:
     A, B, C, D = (results[k] for k in ARMS)
 
     # ---- analytical Wright-Fisher validation of neutral drift
-    ne = _effective_size(cfg["carrying_capacity"], cfg["sex_ratio"])
+    # Ne must come from the census the population ACTUALLY realised, not from K:
+    # an Allee-limited population sits far below carrying capacity, so a K-based
+    # Ne overstates the retained diversity and the check fails for the wrong reason.
+    realised = [c for c in A["census_series"] if c > 1]
+    ne = (len(realised) / sum(1.0 / _effective_size(c, cfg["sex_ratio"])
+                              for c in realised
+                              if _effective_size(c, cfg["sex_ratio"]) > 0)
+          if realised else _effective_size(cfg["carrying_capacity"], cfg["sex_ratio"]))
     wf = [round(1.0 * (1.0 - 1.0 / (2.0 * ne)) ** t, 4) for t in range(g + 1)]
     sim_rel = [round(v / A["he_series"][0], 4) if A["he_series"][0] else 0.0
                for v in A["he_series"]]
@@ -345,8 +379,12 @@ def run(payload: dict) -> dict:
                    f"thermal survival stress {cfg['thermal_stress']}"),
          "detail": "Arm D only. Both figures are produced by the habitat module and carried over."},
         {"id": "PO-S7", "kind": "computation", "label": "Wright-Fisher validation",
-         "value": f"max absolute deviation {wf_err} over {g} generations (Ne = {ne:.1f})",
-         "detail": "Arm A neutral drift compared against He(t) = He(0)*(1 - 1/(2*Ne))^t. A large "
+         "value": f"max absolute deviation {wf_err} over {g} generations "
+                  f"(realised harmonic-mean Ne = {ne:.1f})",
+         "detail": "Arm A neutral drift compared against He(t) = He(0)*(1 - 1/(2*Ne))^t, where "
+                   "Ne is the harmonic mean of the realised per-generation effective size (the "
+                   "harmonic mean is the correct average because small generations dominate "
+                   "drift). A large "
                    "deviation is expected where selection, Allee effects and demographic "
                    "stochasticity are active - this is a sanity bound, not an identity."},
         {"id": "PO-S8", "kind": "computation", "label": "Fitness model",
