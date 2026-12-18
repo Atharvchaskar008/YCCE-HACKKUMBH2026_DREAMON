@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Critical Habitat Detector · DREAMON</title>
+  <link rel="stylesheet" href="/web/styles.css">
+  <style>
+    main { max-width: 1160px; margin:auto; padding:clamp(10px,3vw,36px) }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px }
+    h1 { letter-spacing:-.04em; margin:16px 0 0; font-size:clamp(25px,4vw,36px) }
+    header strong { letter-spacing:.14em; color:var(--text-secondary) }
+    #inputs { flex:1; min-width:min(100%,340px) }
+    form.row { align-items:end; gap:16px }
+    #error { color:var(--critical) }
+  </style>
+</head>
+<body>
+<main>
+  <header><strong>DREAMON &nbsp; / &nbsp; HABITAT</strong><a href="/">Open workbench</a></header>
+  <h1>Critical Habitat Detector</h1>
+  <p class="muted headline">Wildlife Connectivity &amp; Fragmentation Analysis</p>
+  <form class="card row">
+    <div id="inputs" class="grid2"></div>
+    <label class="f" style="width:118px"><span>Terrain seed</span><input type="number" id="seed" value="20260101" required></label>
+    <button class="btn primary">Analyse Habitat</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <section class="card" id="result" hidden></section>
+  <p class="tiny muted">Offline prototype · Preview runs are temporary. Export any scenario you want to keep.</p>
+</main>
+<script type="module">
+  import { renderForm, renderResult } from "./panel.js";
+  const form = document.querySelector("form");
+  const read = renderForm(document.querySelector("#inputs"));
+  const result = document.querySelector("#result");
+  const error = document.querySelector("#error");
+  let serial = 0;
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const ticket = ++serial;
+    error.textContent = "";
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({schema: "dreamon.request.v1", feature: "critical_habitat",
+          seed: document.querySelector("#seed").valueAsNumber, payload: read()})
+      });
+      const run = await response.json();
+      if (ticket !== serial) return;
+      if (!response.ok) throw new Error(run.message);
+      result.replaceChildren();
+      result.hidden = false;
+      renderResult(result, run);
+    } catch (e) {
+      if (ticket === serial) error.textContent = e.message;
+    }
+  };
+  form.requestSubmit();
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+# Real Biological & Environmental Input Datasets (`real_data/`)
+
+This directory holds **real, publicly cited biological sequences and environmental/biodiversity datasets** integrated into DREAMON as an independent validation bundle—kept strictly separate from the synthetic planted-truth fixtures in `data/` so existing unit and benchmark tests remain untouched.
+
+Every dataset below is cached locally for **100% offline stage execution** and can be reproduced or re-verified from public APIs.
+
+---
+
+## 1. Comparative Genomics & CRISPR Locus Sequences (Ensembl REST API)
+
+Fetched via the official Ensembl REST API wrapper (`ensembl_database` skill, `https://rest.ensembl.org`) targeting the Handbook's **SDG-02 approved species** (*Panthera tigris*, *Panthera leo*, and *Felis catus* as the closest annotated felid living surrogate) at the thermoregulation gene **`TRPV3`** (transient receptor potential cation channel subfamily V member 3, HGNC:18084).
+
+| File | Species / Role | Ensembl Stable ID & Assembly | Coordinates & Strand | Size | SHA-256 (16-char) | Protein Parity Check |
+|---|---|---|---|---:|---|---|
+| `real_data/genomics/panthera_tigris_TRPV3_cds.fasta` | **Amur Tiger** (*Panthera tigris altaica*, Endangered — target) | Gene `ENSPTIG00000019488`, Transcript `ENSPTIT00000027293.1` (`PanTig1.0`) | `KE721670.1:8327064-8357717` (strand `-1`, 17 exons) | `2,355 nt` | `ee3ba93ee49dc737` | 100% match to `ENSPTIP00000022856.1` (`784 aa`) |
+| `real_data/genomics/panthera_leo_TRPV3_cds.fasta` | **African Lion** (*Panthera leo*, Vulnerable — close congener) | Gene `ENSPLOG00000009747`, Transcript `ENSPLOT00000015108.1` (`PanLeo1.0`) | `E2:34958092-34988510` (strand `+1`, 17 exons) | `2,376 nt` | `faebd1810af1664f` | 100% match to `ENSPLOP00000013622.1` (`791 aa`) |
+| `real_data/genomics/felis_catus_TRPV3_cds.fasta` | **Domestic Cat** (*Felis catus*, living felid surrogate) | Gene `ENSFCTG00005025000`, Transcript `ENSFCTT00005071149.1` (`F.catus_Fca126_mat1.0`) | `E1:13556265-13586849` (strand `+1`, 18 exons / CDS) | `2,376 nt` | `d9827859794d988c` | 100% match to `ENSFCTP00005050538.1` (`791 aa`) |
+| `real_data/crispr/felis_catus_TRPV3_locus.fasta` | **Domestic Cat** full `TRPV3` genomic locus (PAM & off-target scan) | `ENSFCTG00005025000.1` (`F.catus_Fca126_mat1.0`) | `chrE1:13553687-13588140` (`+1`) | `34,454 bp` | `6ecc1d573dab6fa9` | Full intronic + exonic DNA span |
+| `real_data/crispr/panthera_leo_TRPV3_locus.fasta` | **African Lion** full `TRPV3` genomic locus (PAM & off-target scan) | `ENSPLOG00000009747.1` (`PanLeo1.0`) | `chrE2:34958092-34988510` (`+1`) | `30,419 bp` | `2f783fcbfd85928a` | Full intronic + exonic DNA span |
+
+### How the CDS Sequences Were Built & Verified
+1. Queried `resolve-gene TRPV3` and `transcript-structure` in Ensembl to retrieve exact exon boundaries and canonical transcripts.
+2. Fetched raw genomic DNA spans (`get-sequence`) across each gene region.
+3. Spliced coding exons in strand order (reverse-complementing each `-1` strand exon for `PanTig1.0`) using `shared.bio.revcomp`, and asserted `shared.bio.translate(cds).rstrip("*") == official_ensembl_protein` (`ENSPTIP00000022856.1`, `ENSPLOP00000013622.1`, `ENSFCTP00005050538.1`) with **zero mismatches**.
+
+---
+
+## 2. Biodiversity & Spatial Climate Dataset (Central India *Panthera tigris* Landscape)
+
+Built from **real public biodiversity occurrences, elevation rasters, and daily meteorological archive observations** across Central India (`20.0°–23.3° N, 77.0°–81.5° E`, covering the **Satpura–Melghat–Pench–Kanha–Tadoba** tiger landscape surrounding Nagpur/Vidarbha).
+
+| File | Description | Source & Scope | Size / Shape | SHA-256 (16-char) |
+|---|---|---|---|---|
+| `real_data/habitat/gbif_tiger_central_india_sample.json` | Real *Panthera tigris* species occurrences (sample of 50 saved with GBIF keys, coordinates, stateProvince, year) | GBIF API v1 (`scientificName=Panthera tigris`, bbox `20.0–23.5°N, 77.0–81.5°E`) | `2,117` total occurrences in bbox (`300` fetched) | — |
+| `real_data/habitat/central_india_tiger_climate_elev.csv` | Cell-by-cell table (`lat`, `lon`, elevation `m`, 2023 ERA5 mean temp `°C`, 2023 ERA5 precip `mm`, GBIF occurrence count, baseline & `+2.5 °C / −8%` HSI) | Open-Meteo Copernicus DEM + Open-Meteo ERA5 Daily Archive (`2023-01-01` to `2023-12-31`) + GBIF | `192` cells (`12 × 16` grid at `0.3°` ≈ `30 km` spacing) | — |
+| `real_data/habitat/central_india_tiger_baseline_grid.json` | `custom_grid_json` formatted directly for `corridor` & `critical_habitat` | Derived deterministically from real ERA5, DEM, and GBIF inputs | `12 × 16` grid (`cell_km = 30.0`, `threshold = 0.5`) | `41846c67c08939ae` |
+| `real_data/habitat/central_india_tiger_warmed_grid.json` | Same grid under **`+2.5 °C` warming and `−8%` annual precipitation** shock | Deterministic thermal-moisture perturbation of real 2023 cells | `12 × 16` grid (`cell_km = 30.0`, `threshold = 0.5`) | `e685bd6692518d16` |
+
+### Measured Physical Parameter Ranges Across All 192 Real Cells
+- **Elevation (Copernicus DEM):** `180.0 m` to `1,098.0 m`
+- **2023 Annual Mean Temperature (ERA5):** `21.24 °C` to `27.55 °C`
+- **2023 Annual Precipitation (ERA5):** `791.4 mm` to `2,045.2 mm`
+- **Suitability model applied (`real_hsi`):**
+  - Thermal niche response: $\exp\left(-0.5 \cdot \left(\frac{T - 24.5}{2.8}\right)^2\right)$
+  - Moisture ramp: $\text{clip}\left(\frac{P - 850}{450}, 0, 1\right)$
+  - Upland forest refuge factor: `1.0` for `elev >= 350 m`, `0.55` for `280–350 m`, `0.35` for `< 280 m`
+
+---
+
+## 3. Reproducibility & Validation Runner
+
+- **Script:** `real_data/run_real_tests.py` (writes full JSON report to `real_data/real_test_results.json`)
+- **Automated Pytest Suite:** `tests/test_real_data.py`
+
+```bash
+python real_data/run_real_tests.py
+python -m pytest -q tests/test_real_data.py
+```

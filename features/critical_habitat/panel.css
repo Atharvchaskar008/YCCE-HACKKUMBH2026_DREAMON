@@ -1,0 +1,36 @@
+.ch-panel { container-type:inline-size; font-variant-numeric:tabular-nums; --forest:#12644e }
+.ch-panel .ch-head { justify-content:space-between; margin-bottom:14px }
+.ch-panel .ch-tag { color:#12563f; background:#d8f3e4; font-weight:650; border-radius:4px; padding:4px 9px }
+.ch-panel .ch-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; margin-bottom:16px; gap:1px; background:var(--border) }
+.ch-panel .ch-stat { background:var(--surface-1); padding:9px 12px; font-size:12px; color:var(--text-secondary) }
+.ch-panel .ch-stat b { display:block; font-size:20px; line-height:1.3; color:var(--text-primary); font-weight:650 }
+.ch-panel .ch-stat small { font-size:12px; font-weight:400; margin-left:5px; color:var(--text-secondary) }
+.ch-panel button.btn { font-size:12px; padding:7px 10px }
+.ch-panel button.btn[aria-pressed=true], .ch-panel button.btn.primary { background:var(--forest); color:white; border-color:var(--forest) }
+.ch-panel button.btn:disabled { cursor:default }
+.ch-panel .ch-body { display:grid; grid-template-columns:minmax(0,1fr) 268px; gap:16px; margin:12px 0 }
+.ch-panel .ch-inspect { border:1px solid var(--border); border-radius:var(--r); padding:15px; display:flex; flex-direction:column; gap:8px; font-size:13px }
+.ch-panel .ch-inspect strong { font-size:19px; letter-spacing:-.02em }
+.ch-panel .ch-inspect p { margin:0 0 6px }
+.ch-panel .ch-inspect button:first-of-type { margin-top:auto }
+.ch-panel .ch-maps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,258px),1fr)); gap:10px }
+.ch-panel figure { margin:0; min-width:0; background:var(--surface-0); border-radius:var(--r); padding:12px; border:1px solid var(--border) }
+.ch-panel figcaption { font-size:12px; font-weight:600; margin-bottom:8px }
+.ch-panel .ch-port { overflow:auto; max-height:415px; position:relative; outline-offset:3px }
+.ch-panel canvas { position:sticky; top:0; left:0; display:block; cursor:crosshair }
+.ch-panel .ch-key { gap:6px 14px; font-size:12px; margin-top:10px }
+.ch-panel .ch-key i { display:inline-block; width:13px; height:13px; border-radius:3px; margin-right:5px; vertical-align:-2px }
+.ch-panel .ch-callout { padding:10px 12px; border-left:4px solid #39b68a; background:var(--surface-0); font-size:13px; margin:10px 0 }
+.ch-panel details { border-top:1px solid var(--border); padding:10px 0; overflow:auto }
+.ch-panel summary { font-weight:600; cursor:pointer; font-size:13px; margin-bottom:5px }
+.ch-panel .ch-pick { font:inherit; color:var(--text-primary); text-decoration:underline; background:none; border:none; cursor:pointer }
+.ch-panel .ch-error { color:var(--critical) }
+.ch-panel .ch-tip { min-height:20px; margin-top:7px; font-size:12px }
+.ch-panel .ch-help { font-size:12px; margin:6px 0; color:var(--text-secondary) }
+@container (max-width:780px) {
+  .ch-panel .ch-body { grid-template-columns:minmax(0,1fr) }
+  .ch-panel .ch-stat { padding:8px }
+}
+@container (max-width:580px) {
+  .ch-panel .ch-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}

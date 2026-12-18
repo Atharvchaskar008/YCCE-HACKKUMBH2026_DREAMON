@@ -1,0 +1,989 @@
+{
+  "seed": 42,
+  "replicates": 20,
+  "total_wall_s": 9.63,
+  "input_sha256": {
+    "panthera_tigris_TRPV3_cds.fasta": "ee3ba93ee49dc737",
+    "panthera_leo_TRPV3_cds.fasta": "faebd1810af1664f",
+    "felis_catus_TRPV3_cds.fasta": "d9827859794d988c",
+    "felis_catus_TRPV3_locus.fasta": "6ecc1d573dab6fa9",
+    "panthera_leo_TRPV3_locus.fasta": "2f783fcbfd85928a",
+    "central_india_tiger_baseline_grid.json": "41846c67c08939ae",
+    "central_india_tiger_warmed_grid.json": "e685bd6692518d16"
+  },
+  "genomics_tiger_vs_lion": {
+    "headline": "98.386% identity over 2355 aligned columns. 20 fixed nonsynonymous edits isolated from 6 synonymous drift changes; Ti/Tv 0.52. 20 ranked candidate rescue loci with donor alleles.",
+    "metrics": {
+      "GN-M1": {
+        "label": "Sequence identity",
+        "value": 98.386,
+        "unit": "%"
+      },
+      "GN-M2": {
+        "label": "Substitutions (SNPs)",
+        "value": 38,
+        "unit": "sites"
+      },
+      "GN-M3": {
+        "label": "Indel events",
+        "value": 16,
+        "unit": "events"
+      },
+      "GN-M4": {
+        "label": "Ti/Tv ratio",
+        "value": 0.52,
+        "unit": ""
+      },
+      "GN-M5": {
+        "label": "Fixed nonsynonymous edits",
+        "value": 20,
+        "unit": "codons"
+      },
+      "GN-M6": {
+        "label": "Synonymous (neutral drift)",
+        "value": 6,
+        "unit": "codons"
+      },
+      "GN-M7": {
+        "label": "Nonsyn / syn ratio",
+        "value": 3.333,
+        "unit": ""
+      },
+      "GN-M8": {
+        "label": "Alignment wall time",
+        "value": 2337.2,
+        "unit": "ms"
+      }
+    },
+    "top_nonsynonymous": [
+      [
+        108,
+        324,
+        "AAG",
+        "TCT",
+        "K->S",
+        "basic -> polar",
+        "AAG",
+        1.75
+      ],
+      [
+        123,
+        369,
+        "TTT",
+        "GGG",
+        "F->G",
+        "aromatic -> special",
+        "TTT",
+        1.75
+      ],
+      [
+        121,
+        363,
+        "CGC",
+        "GGG",
+        "R->G",
+        "basic -> special",
+        "CGC",
+        1.5
+      ],
+      [
+        124,
+        372,
+        "GCA",
+        "GGT",
+        "A->G",
+        "nonpolar -> special",
+        "GCA",
+        1.5
+      ],
+      [
+        127,
+        381,
+        "TCA",
+        "CCG",
+        "S->P",
+        "polar -> special",
+        "TCA",
+        1.5
+      ]
+    ]
+  },
+  "genomics_tiger_vs_cat": {
+    "headline": "97.834% identity over 2355 aligned columns. 21 fixed nonsynonymous edits isolated from 18 synonymous drift changes; Ti/Tv 0.7. 21 ranked candidate rescue loci with donor alleles.",
+    "metrics": {
+      "GN-M1": {
+        "label": "Sequence identity",
+        "value": 97.834,
+        "unit": "%"
+      },
+      "GN-M2": {
+        "label": "Substitutions (SNPs)",
+        "value": 51,
+        "unit": "sites"
+      },
+      "GN-M3": {
+        "label": "Indel events",
+        "value": 16,
+        "unit": "events"
+      },
+      "GN-M4": {
+        "label": "Ti/Tv ratio",
+        "value": 0.7,
+        "unit": ""
+      },
+      "GN-M5": {
+        "label": "Fixed nonsynonymous edits",
+        "value": 21,
+        "unit": "codons"
+      },
+      "GN-M6": {
+        "label": "Synonymous (neutral drift)",
+        "value": 18,
+        "unit": "codons"
+      },
+      "GN-M7": {
+        "label": "Nonsyn / syn ratio",
+        "value": 1.167,
+        "unit": ""
+      },
+      "GN-M8": {
+        "label": "Alignment wall time",
+        "value": 2260.8,
+        "unit": "ms"
+      }
+    },
+    "top_nonsynonymous": [
+      [
+        108,
+        324,
+        "AAG",
+        "TCT",
+        "K->S",
+        "basic -> polar",
+        "AAG",
+        1.75
+      ],
+      [
+        123,
+        369,
+        "TTT",
+        "GGG",
+        "F->G",
+        "aromatic -> special",
+        "TTT",
+        1.75
+      ],
+      [
+        121,
+        363,
+        "CGC",
+        "GGG",
+        "R->G",
+        "basic -> special",
+        "CGC",
+        1.5
+      ],
+      [
+        124,
+        372,
+        "GCA",
+        "GGT",
+        "A->G",
+        "nonpolar -> special",
+        "GCA",
+        1.5
+      ],
+      [
+        127,
+        381,
+        "TCA",
+        "CCG",
+        "S->P",
+        "polar -> special",
+        "TCA",
+        1.5
+      ]
+    ]
+  },
+  "crispr_cat_trpv3_locus": {
+    "headline": "5595 NGG sites scanned in 34454 nt. 0 of 8 guides flagged HIGH off-target risk. Minimal collision-free multiplex set: 4 guide(s), aggregate specificity 1.0, modelled rescue efficiency 0.9778.",
+    "metrics": {
+      "CR-M1": {
+        "label": "NGG PAM sites found",
+        "value": 5595,
+        "unit": "sites"
+      },
+      "CR-M2": {
+        "label": "Guides evaluated",
+        "value": 8,
+        "unit": "guides"
+      },
+      "CR-M3": {
+        "label": "High-risk guides flagged",
+        "value": 0,
+        "unit": "guides"
+      },
+      "CR-M4": {
+        "label": "Multiplex set size",
+        "value": 4,
+        "unit": "guides"
+      },
+      "CR-M5": {
+        "label": "Aggregate on-target",
+        "value": 0.9778,
+        "unit": "0-1"
+      },
+      "CR-M6": {
+        "label": "Aggregate specificity",
+        "value": 1.0,
+        "unit": "0-1"
+      },
+      "CR-M7": {
+        "label": "Modelled rescue efficiency",
+        "value": 0.9778,
+        "unit": "0-1"
+      },
+      "CR-M8": {
+        "label": "Off-target fitness penalty",
+        "value": 0.0,
+        "unit": ""
+      },
+      "CR-M9": {
+        "label": "Off-target scan time",
+        "value": 5.9,
+        "unit": "ms"
+      }
+    },
+    "top_guides": [
+      [
+        "CCCTTTGCTGATAGGCCTTG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ],
+      [
+        "CCTTTGCTGATAGGCCTTGG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ],
+      [
+        "TATCTGGCCATAGGCCACTG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ],
+      [
+        "GAGAGAAGCTAAGGGCATGG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ],
+      [
+        "GCATCCCAGAAAGAGGCTAG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ],
+      [
+        "TGGGAAGCCTGAATGACAGG",
+        0.9778,
+        1.0,
+        1,
+        0,
+        "none",
+        "LOW",
+        "specificity 1.0, no off-target closer than 5 mismatches"
+      ]
+    ]
+  },
+  "coupled_pipeline_tiger_cat": {
+    "headline": "Coupled run in 4860.5 ms. Stage 1 isolated 21 functional edits from 18 neutral changes at 97.834% identity. Stage 2 cleared 4 guides and rejected 0 as high off-target risk. Stage 3 cut effective carrying capacity 118 -> 91 under +2.5 C. Stage 4: extinction risk 100.0% under random mating vs 0.0% with optimal pairing plus rescue.",
+    "metrics": {
+      "PL-M1": {
+        "label": "1. Functional edits found",
+        "value": 21,
+        "unit": "codons"
+      },
+      "PL-M2": {
+        "label": "2. Safe multiplex guides",
+        "value": 4,
+        "unit": "guides"
+      },
+      "PL-M3": {
+        "label": "2. Modelled rescue efficiency",
+        "value": 0.9778,
+        "unit": "0-1"
+      },
+      "PL-M4": {
+        "label": "3. Effective K under +2.5 C",
+        "value": "91 (was 118)",
+        "unit": ""
+      },
+      "PL-M5": {
+        "label": "3. Ecosystem carbon under +2.5 C",
+        "value": 14.045,
+        "unit": "Mt C"
+      },
+      "PL-M6": {
+        "label": "4. Extinction risk - random mating",
+        "value": 100.0,
+        "unit": "%"
+      },
+      "PL-M7": {
+        "label": "4. Extinction risk - pairing + rescue",
+        "value": 0.0,
+        "unit": "%"
+      },
+      "PL-M8": {
+        "label": "4. He retained - random vs rescue",
+        "value": "unknown -> 0.7517",
+        "unit": ""
+      },
+      "PL-M9": {
+        "label": "End-to-end wall time",
+        "value": 4860.5,
+        "unit": "ms"
+      }
+    },
+    "ledger": [
+      [
+        "1",
+        "genomics",
+        "97.834% identity, 21 nonsynonymous",
+        "deleterious_load = 21",
+        1852.4
+      ],
+      [
+        "2",
+        "crispr",
+        "4 safe guides, 0 flagged HIGH",
+        "rescue_efficiency = 0.9778, offtarget_penalty = 0.0",
+        73.7
+      ],
+      [
+        "3",
+        "habitat",
+        "K 118 -> 91 under +2.5 C",
+        "k_warmed = 91, thermal_stress = 0.0755",
+        7.5
+      ],
+      [
+        "4",
+        "population",
+        "risk 100.0% -> 0.0%",
+        "final verdict",
+        2926.9
+      ]
+    ]
+  },
+  "critical_habitat_central_india": {
+    "baseline_metrics": {
+      "CH-M1": {
+        "label": "Suitable habitat",
+        "value": 104,
+        "unit": "cells"
+      },
+      "CH-M2": {
+        "label": "Critical locations",
+        "value": 12,
+        "unit": "cells"
+      },
+      "CH-M3": {
+        "label": "Connected regions",
+        "value": 5,
+        "unit": "regions"
+      },
+      "CH-M4": {
+        "label": "Largest region",
+        "value": 85,
+        "unit": "cells"
+      },
+      "CH-M5": {
+        "label": "Habitat area lost",
+        "value": 0.0,
+        "unit": "%"
+      },
+      "CH-M6": {
+        "label": "Largest region lost",
+        "value": 0.0,
+        "unit": "%"
+      },
+      "CH-M7": {
+        "label": "Newly disconnected regions",
+        "value": 0,
+        "unit": "regions"
+      },
+      "CH-M8": {
+        "label": "Tarjan runtime",
+        "value": 1.677,
+        "unit": "ms"
+      }
+    },
+    "warmed_metrics": {
+      "CH-M1": {
+        "label": "Suitable habitat",
+        "value": 29,
+        "unit": "cells"
+      },
+      "CH-M2": {
+        "label": "Critical locations",
+        "value": 2,
+        "unit": "cells"
+      },
+      "CH-M3": {
+        "label": "Connected regions",
+        "value": 12,
+        "unit": "regions"
+      },
+      "CH-M4": {
+        "label": "Largest region",
+        "value": 17,
+        "unit": "cells"
+      },
+      "CH-M5": {
+        "label": "Habitat area lost",
+        "value": 0.0,
+        "unit": "%"
+      },
+      "CH-M6": {
+        "label": "Largest region lost",
+        "value": 0.0,
+        "unit": "%"
+      },
+      "CH-M7": {
+        "label": "Newly disconnected regions",
+        "value": 0,
+        "unit": "regions"
+      },
+      "CH-M8": {
+        "label": "Tarjan runtime",
+        "value": 0.1081,
+        "unit": "ms"
+      }
+    },
+    "baseline_top_cuts": [
+      [
+        1,
+        5,
+        3,
+        2,
+        "78 + 6",
+        468
+      ],
+      [
+        2,
+        6,
+        2,
+        2,
+        "81 + 3",
+        243
+      ],
+      [
+        3,
+        2,
+        3,
+        3,
+        "82 + 1 + 1",
+        165
+      ],
+      [
+        4,
+        2,
+        5,
+        2,
+        "83 + 1",
+        83
+      ],
+      [
+        4,
+        4,
+        15,
+        2,
+        "83 + 1",
+        83
+      ]
+    ]
+  },
+  "corridor_central_india": {
+    "baseline_metrics": {
+      "CO-M1": {
+        "label": "Viable patches (>= min cells)",
+        "value": 3,
+        "unit": "patches"
+      },
+      "CO-M2": {
+        "label": "Corridor links (MST)",
+        "value": 2,
+        "unit": "links"
+      },
+      "CO-M3": {
+        "label": "Protected land required",
+        "value": 1800.0,
+        "unit": "km2"
+      },
+      "CO-M4": {
+        "label": "Connectivity (before -> after)",
+        "value": "0.8173 -> 0.9811",
+        "unit": ""
+      },
+      "CO-M5": {
+        "label": "Effective K (before -> after)",
+        "value": "1530 -> 1872",
+        "unit": "ind."
+      },
+      "CO-M6": {
+        "label": "Resistance savings vs straight line",
+        "value": 64.1,
+        "unit": "%"
+      },
+      "CO-M7": {
+        "label": "Conservation ROI",
+        "value": 1.9,
+        "unit": "ind / 10 km2"
+      },
+      "CO-M8": {
+        "label": "Dijkstra runtime",
+        "value": 3.8,
+        "unit": "ms"
+      }
+    },
+    "warmed_metrics": {
+      "CO-M1": {
+        "label": "Viable patches (>= min cells)",
+        "value": 1,
+        "unit": "patches"
+      },
+      "CO-M2": {
+        "label": "Corridor links (MST)",
+        "value": 0,
+        "unit": "links"
+      },
+      "CO-M3": {
+        "label": "Protected land required",
+        "value": 0.0,
+        "unit": "km2"
+      },
+      "CO-M4": {
+        "label": "Connectivity (before -> after)",
+        "value": "0.5862 -> 0.5862",
+        "unit": ""
+      },
+      "CO-M5": {
+        "label": "Effective K (before -> after)",
+        "value": "306 -> 306",
+        "unit": "ind."
+      },
+      "CO-M6": {
+        "label": "Resistance savings vs straight line",
+        "value": "unknown",
+        "unit": ""
+      },
+      "CO-M7": {
+        "label": "Conservation ROI",
+        "value": "unknown",
+        "unit": ""
+      },
+      "CO-M8": {
+        "label": "Dijkstra runtime",
+        "value": 0.6,
+        "unit": "ms"
+      }
+    },
+    "baseline_routes": [
+      [
+        "L1",
+        "Patch 1 <-> Patch 2",
+        1,
+        900.0,
+        5.5256,
+        6.025,
+        0.491,
+        "(7,13)"
+      ],
+      [
+        "L2",
+        "Patch 1 <-> Patch 3",
+        1,
+        900.0,
+        6.4098,
+        27.1951,
+        0.467,
+        "(0,13)"
+      ]
+    ]
+  },
+  "inspector_tiger_trpv3": {
+    "sequence_length": 2355,
+    "record_count": 1,
+    "sequence_sha256": "sha256:026c61871dffe0a3",
+    "counts": {
+      "A": 545,
+      "T": 535,
+      "G": 644,
+      "C": 631,
+      "N": 0,
+      "other_ambiguous": 0,
+      "ambiguous_total": 0,
+      "canonical_atgc": 2355
+    },
+    "percentages": {
+      "A": 23.14,
+      "T": 22.72,
+      "G": 27.35,
+      "C": 26.79,
+      "ambiguous": 0.0
+    },
+    "ambiguous_breakdown": {},
+    "ambiguous_positions_sample": [],
+    "gc_content_pct": 54.14,
+    "at_content_pct": 45.86,
+    "quality_tier": "High",
+    "warnings": [],
+    "records": [
+      {
+        "raw_header": "ENSPTIT00000027293.1 Panthera_tigris_altaica TRPV3 CDS PanTig1.0 chrKE721670.1:8327064-8357717(-1)",
+        "primary_id": "ENSPTIT00000027293.1",
+        "description": "Panthera_tigris_altaica TRPV3 CDS PanTig1.0 chrKE721670.1:8327064-8357717(-1)",
+        "accession_token": "TRPV3",
+        "length": 2355,
+        "gc_pct": 54.14,
+        "ambiguous_count": 0,
+        "gaps_removed": 0
+      }
+    ],
+    "gc_windows": [
+      [
+        1,
+        53.33
+      ],
+      [
+        31,
+        61.67
+      ],
+      [
+        61,
+        53.33
+      ],
+      [
+        91,
+        45.0
+      ],
+      [
+        121,
+        51.67
+      ],
+      [
+        151,
+        58.33
+      ],
+      [
+        181,
+        58.33
+      ],
+      [
+        211,
+        58.33
+      ],
+      [
+        241,
+        61.67
+      ],
+      [
+        271,
+        63.33
+      ],
+      [
+        301,
+        70.0
+      ],
+      [
+        331,
+        80.0
+      ],
+      [
+        361,
+        71.67
+      ],
+      [
+        391,
+        61.67
+      ],
+      [
+        421,
+        58.33
+      ],
+      [
+        451,
+        56.67
+      ],
+      [
+        481,
+        51.67
+      ],
+      [
+        511,
+        50.0
+      ],
+      [
+        541,
+        53.33
+      ],
+      [
+        571,
+        55.0
+      ],
+      [
+        601,
+        61.67
+      ],
+      [
+        631,
+        61.67
+      ],
+      [
+        661,
+        68.33
+      ],
+      [
+        691,
+        66.67
+      ],
+      [
+        721,
+        58.33
+      ],
+      [
+        751,
+        61.67
+      ],
+      [
+        781,
+        56.67
+      ],
+      [
+        811,
+        56.67
+      ],
+      [
+        841,
+        53.33
+      ],
+      [
+        871,
+        45.0
+      ],
+      [
+        901,
+        48.33
+      ],
+      [
+        931,
+        56.67
+      ],
+      [
+        961,
+        61.67
+      ],
+      [
+        991,
+        61.67
+      ],
+      [
+        1021,
+        53.33
+      ],
+      [
+        1051,
+        51.67
+      ],
+      [
+        1081,
+        58.33
+      ],
+      [
+        1111,
+        56.67
+      ],
+      [
+        1141,
+        50.0
+      ],
+      [
+        1171,
+        41.67
+      ],
+      [
+        1201,
+        51.67
+      ],
+      [
+        1231,
+        53.33
+      ],
+      [
+        1261,
+        45.0
+      ],
+      [
+        1291,
+        38.33
+      ],
+      [
+        1321,
+        48.33
+      ],
+      [
+        1351,
+        70.0
+      ],
+      [
+        1381,
+        66.67
+      ],
+      [
+        1411,
+        58.33
+      ],
+      [
+        1441,
+        50.0
+      ],
+      [
+        1471,
+        50.0
+      ],
+      [
+        1501,
+        46.67
+      ],
+      [
+        1531,
+        43.33
+      ],
+      [
+        1561,
+        43.33
+      ],
+      [
+        1591,
+        53.33
+      ],
+      [
+        1621,
+        66.67
+      ],
+      [
+        1651,
+        60.0
+      ],
+      [
+        1681,
+        46.67
+      ],
+      [
+        1711,
+        33.33
+      ],
+      [
+        1741,
+        38.33
+      ],
+      [
+        1771,
+        45.0
+      ],
+      [
+        1801,
+        51.67
+      ],
+      [
+        1831,
+        51.67
+      ],
+      [
+        1861,
+        50.0
+      ],
+      [
+        1891,
+        53.33
+      ],
+      [
+        1921,
+        51.67
+      ],
+      [
+        1951,
+        55.0
+      ],
+      [
+        1981,
+        58.33
+      ],
+      [
+        2011,
+        60.0
+      ],
+      [
+        2041,
+        48.33
+      ],
+      [
+        2071,
+        46.67
+      ],
+      [
+        2101,
+        55.0
+      ],
+      [
+        2131,
+        55.0
+      ],
+      [
+        2161,
+        53.33
+      ],
+      [
+        2191,
+        48.33
+      ],
+      [
+        2221,
+        43.33
+      ],
+      [
+        2251,
+        46.67
+      ],
+      [
+        2281,
+        45.0
+      ]
+    ],
+    "gc_window_size": 60,
+    "viewer_sequence": "ATGAATGTCCACACTAAGGAAATGGTGCCCCTCATGGGCAGAAGAGCTGCTGTCCCCAGTGGGAACCCTGCCATCCTGCAGGAGAAGAGGTCAGCAGAGATTACGCCAACAAAGAAGAGTGCACACTTCTTCCTGGAGATAGAAGGGTTTGATCCCAACCCCACAGTCTCCAAGACCTCTCCCCCCATCTTCTCCAAGCCTATGGACTCCAACATCCGGCAGTGCCTCTCTGGCAACTGTGATGACATGGACTCTCCGCAGTCCCCTCAGGACGACGTGACAGAGACGCCGTCCAATCCCAACAGTCCCAGGCATCGTGGCTCTGGTGGGGGAAGGGGCGTGAGTGGGGGTGGGGGTGCGGTGCCGGGGGGCAGCGGGGGGGAGCTGCTGGAGCTGCTGGTGGAGTTGCAGGAGCTTTGCAAGCGACGTCGTGGCCTGGAAGTGGCTGACTTCCTTATGCACAAGCTGACGGCCTCTGACACGGGGAAGACCTGCCTGATGAAGGCCTTGTTAAACATCAACCCCAACACCAAGGAGATGGTGCGGATCCTGCTGGCTTTTGCTGAAGAGAACGACATCCTGGACAGGTTCATCAACGCTGCATACACAGAGGAGGCCTACGAAGGGCAGACGGCACTGAACATCGCCATTGAGCGGCGGCAGGGAGACGTCACTGCGTTGCTCATCGCTGCTGGCGCCGACGTCAACGCCCACGCCAGGGGGGTCTTCTTCAACCCCAAGTACCAGCACGAGGGCTTCTACTTTGGCGAGACACCGCTGGCCCTGGCAGCATGTACCAACCAGCCAGAGATTGTGCAGTTGCTGATGGAGAACGAGCAGACAGACATCACCTCGCAGGACTCGCGGGGAAATAACATCCTACACGCACTGGTAACAGTGGCTGAGGACTTCAAGACGCAGAATGACTTTGTGAAGCGCATGTATGACATGATCCTGCTGAGGAGTGGCACCTGGGAGCTGGAGACCATGTGCAACAATGATGGCCTCACGCCGCTGCAGCTGGCTGCCAAGATGGGCAAGGCCGAGATCTTGAAGTACATCCTTAGCCGTGAGATCAAGGAGAAGCCACTCCGGAGTCTGTCCAGGAAGTTTACTGACTGGGCGTATGGGCCTGTGTCGTCCTCCCTCTATGACCTCACCAACGTGGACACTACAACAGACAACTCAGTGCTGGAAATCATTGTCTACAACACCAACATTGATAACCGGCATGAGATGCTGACCCTGGAGCCCCTGCACACGCTGCTGCATATGAAGTGGAAGAAGTTTGCCAAGTACATGTTCTTCTTGTCCTTCTGCTTTTATTTCTTCTACAACATCACCTTGACTCTCGTTTCCTACTACCGCCCCCGGGAGGAGGAGGCCCTCCCACACCCCTTGGCCCTGACGCACAAGATGGGGTGGCTGCAGCTCTTGGGAAGGATGTTTGTGCTCATCTGGGCCACGTGCATTTCTGTGAAAGAGACCCTCAGATCTCTGCTGAGACCCTCTGCTCTGCAGTCCATTCTCTCTGATGCCTGGTTTCACTTTGTCTTTTTTGTCCAAGCTGTGCTTGTGATACTGTCTGTCTTCTTGTACTTGTTTGCCTACAAAGAGTACCTCGCCTGCCTTGTGCTGGCCATGGCCCTGGGCTGGGCCAACATGCTCTACTACACGCGGGGATTCCAGTCCATGGGCATGTACAGCGTCATGATCCAGAAGGTCATTTTGCATGATGTTCTGAAGTTCTTGTTTGTATATATTGTGTTCTTACTTGGATTTGGAGTAGCCCTGGCTTCATTGATCGAGAAGTGTTCCAGTGACAACAAGGCCTGGAGCTCCTATGGCAGCTTCAGCGATTCGGTGCTGGAACTCTTTAAGCTCACTATAGGCCTGGGCGACCTGAACATACAACAGAACTCCAAGTACCCCATCCTCTTTCTGTTCCTGCTCATCACCTACGTCATCCTCACCTTCGTCCTCCTCCTCAACATGCTCATCGCCCTGATGGGAGAGACCGTGGAGAACGTCTCCAAGGAGAGTGAGCGCATCTGGCGTCTACAGAGAGCCAGGACGATTCTGGAGTTTGAGAAAATGTTACCAGAATGGCTGAGAAGCAGGTTCCGGATGGGAGAGCTGTGTAAGGTAGCGGAGGAAGATTTCCGGCTGTGTCTGCGGATCAATGAGGTGAAGTGGACGGAATGGAAAACGCATGTCTCCTTCCTCAATGAAGATCCAGGGCCTGTAAGACGGACAGCAGATTTCAACAAAATCCAAGATTCTTCCAGGAGCAACAGCAAAACCACCCTGAACGCCTTTGATGAAATAGATGAATTTCCGGAAACTTCGGTGTAG",
+    "viewer_truncated": false
+  }
+}
