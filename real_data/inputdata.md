@@ -70,6 +70,22 @@ differences of 0.560 °C and 154.830 mm/year across 192 cells. Different time
 periods, resolution and methods all affect these differences. This comparison
 cannot establish the accuracy of either habitat scores or population estimates.
 
+### Red List context
+
+[`data/iucn/status.json`](../data/iucn/status.json) is a dated, manually curated
+snapshot. Each record links its assessment DOI, identifies the taxon and lists
+threats. Check the DOI and supplementary links before field use. The northern
+white rhino category comes from the 2020 publication. Its assessment date is
+unverified, so the trend is attributed separately to the 2008 subspecies record.
+The thylacine example uses a dated 2008 assessment and links the later 2016
+record. Extinction has no living population trend.
+
+Pass `species_id` equal to `tiger`, `vaquita`, `great-indian-bustard`,
+`northern-white-rhino` or `thylacine-demo` to habitat or trophic. The Central
+India grids default to tiger and synthetic runs have no default species.
+Species context adds dated warnings only. The terrestrial food chain is
+unsuitable for marine species and is not calibrated for any of these taxa.
+
 ## 3. Reproducibility & Validation Runner
 
 - **Script:** `real_data/run_real_tests.py` (writes full JSON report to `real_data/real_test_results.json`)

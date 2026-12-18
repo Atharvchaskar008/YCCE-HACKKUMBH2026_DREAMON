@@ -17,6 +17,7 @@ import random
 
 from features.trophic.feature import compare
 from features.habitat import climate
+from features.habitat.conservation import add_context
 
 MAX_SIDE = 60
 
@@ -204,6 +205,8 @@ def scenario(payload):
         food["limitations"].append(
             "WorldClim normals and ERA5 2023 cover different periods. Paired differences "
             "describe climate inputs and cannot establish habitat model accuracy.")
+    default_species = "tiger" if source != "synthetic" else None
+    add_context(food, payload.get("species_id", default_species))
     return cfg, before, after, food
 
 
@@ -510,7 +513,6 @@ def run(payload: dict) -> dict:
             "Real climate data alone cannot establish field suitability.",
             "Area gains under warming are a property of the thermal curve, not evidence that "
             "warming helps; interrogate the optimum and tolerance before quoting them.",
-            "No ecological claim is made about any named species.",
             "The coupled pipeline bounds effective K to 4–400 for population simulation.",
             *food["limitations"],
         ],
