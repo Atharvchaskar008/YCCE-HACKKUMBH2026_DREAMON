@@ -7,6 +7,7 @@ neutral drift, emitting candidate rescue loci with healthy donor alleles.
 
 Real computation on whatever sequence is supplied. Nothing is looked up.
 """
+from features.genomics import tiering
 from shared.eligibility import Criteria
 import json
 import time
@@ -282,6 +283,19 @@ def run(payload: dict) -> dict:
             nonsyn.append(rec)
 
     cinfo = apply_constraint(sur, orf_start, nonsyn)
+
+    # ---- evidence tiers
+    #
+    # Assigned AFTER the constraint scorer has annotated the records, so the
+    # CONS code reads the same value the constraint column shows. Recomputing
+    # conservation here by a second method would let the tier and the column
+    # disagree about the same codon.
+    tiers = tiering.classify(nonsyn, syn, indels)
+    tier_by_codon = {r["codon_index"]: r for r in tiers["rows"]}
+    for r in nonsyn:
+        t = tier_by_codon.get(r["codon_index"])
+        if t:
+            r["tier"], r["evidence_codes"] = t["tier"], t["codes"]
     nonsyn.sort(key=lambda r: (-r["priority"], r["codon_index"]))
     dnds = round(len(nonsyn) / len(syn), 3) if syn else "unknown"
 
@@ -411,14 +425,22 @@ def run(payload: dict) -> dict:
     tables = [
         {"id": "GN-T1", "label": "Top candidate rescue loci (nonsynonymous, ranked)",
          "columns": ["codon", "nt start", "surrogate", "target", "aa change",
-                     "class change", "donor allele", "priority", "constraint"],
+                     "class change", "donor allele", "priority", "constraint",
+                     "evidence tier", "codes"],
          "rows": [[r["codon_index"], r["nt_start"], r["surrogate_codon"], r["target_codon"],
                    f"{r['surrogate_aa']}->{r['target_aa']}", r["class_change"],
-                   r["donor_allele"], r["priority"], r.get("constraint", "unknown")] for r in top]
+                   r["donor_allele"], r["priority"], r.get("constraint", "unknown"),
+                   r.get("tier", "unknown"),
+                   ", ".join(r.get("evidence_codes", [])) or "unknown"] for r in top]
                  or [["unknown", "unknown", "unknown", "unknown", "no nonsynonymous change found",
-                      "unknown", "unknown", "unknown", "unknown"]],
+                      "unknown", "unknown", "unknown", "unknown", "unknown", "unknown"]],
          "note": "Donor allele is the surrogate's codon - the healthy allele a rescue would "
                  "restore. Ranking is triage for human review, not a pathogenicity call."},
+        {"id": "GN-T5", "label": "Evidence tiers - how strong the case is for each difference",
+         "columns": ["tier", "count", "what it means"],
+         "rows": [[t, tiering.TIERS and tiers["counts"][t], tiering.TIERS[t]]
+                  for t in tiering.ORDER],
+         "note": (tiering.summarise(tiers) + " " + tiering.DISCLAIMER)},
         {"id": "GN-T2", "label": "Synonymous changes excluded as neutral drift",
          "columns": ["codon", "nt start", "surrogate", "target", "residue (unchanged)"],
          "rows": [[r["codon_index"], r["nt_start"], r["surrogate_codon"], r["target_codon"],
@@ -482,7 +504,7 @@ def run(payload: dict) -> dict:
                      f"{len(nonsyn)} fixed nonsynonymous edits isolated from {len(syn)} "
                      f"synonymous drift changes; Ti/Tv {titv}. "
                      f"{len(top)} ranked candidate rescue loci with donor alleles."),
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
+        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations() + tiering.citations(),
         "assumptions": [
             f"Reading frame taken from {frame_src}; a wrong frame changes every codon call.",
             "Linear gap penalty (-5), not affine. Long indels are penalised more than a "
@@ -493,6 +515,7 @@ def run(payload: dict) -> dict:
             "Priority ranking is a declared triage formula, not a trained predictor.",
         ],
         "limitations": [
+            tiering.DISCLAIMER,
             "Identity and variant counts depend on the alignment parameters shown; changing "
             "the gap penalty changes the indel/SNP split.",
             "Nonsyn/syn count ratio is not a dN/dS test - it is not normalised by site counts.",
