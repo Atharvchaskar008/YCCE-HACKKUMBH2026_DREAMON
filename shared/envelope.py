@@ -57,7 +57,7 @@ def wrap(feature: str, seed: int, payload: dict, body: dict, duration_ms: int) -
     """Wrap a feature's run() body in the frozen dreamon.result.v1 envelope."""
     gates = validate_gates(list(body.get("gates") or []))
 
-    return {
+    out = {
         "schema": SCHEMA_RESULT,
         "run_id": make_run_id(feature),
         "feature": feature,
@@ -76,6 +76,30 @@ def wrap(feature: str, seed: int, payload: dict, body: dict, duration_ms: int) -
         "limitations": body.get("limitations") or [],
         "gates": gates,
     }
+
+    # Two keys a module may add, carried through only when it actually set one.
+    #
+    # Until now wrap() copied a fixed list and silently dropped everything
+    # else, so a module could compute something, return it, and have it thrown
+    # away between the engine and the screen with nothing to show that it had
+    # happened. Both of these were being lost that way: the eligibility report,
+    # which is how a reader sees what a run excluded and why, and the handoff,
+    # which is what one stage of the coupled pipeline passes to the next.
+    #
+    # They are added conditionally rather than defaulted to {} so that a run
+    # which genuinely has neither does not grow two empty keys, and so that the
+    # 74 saved analyses recorded before this change keep the exact shape they
+    # were stored with.
+    #
+    # This does not touch inputs_digest. That is computed over
+    # {feature, seed, payload} - the INPUTS - so adding an output key cannot
+    # change the fingerprint of any run that already exists.
+    for optional in ("eligibility", "handoff"):
+        value = body.get(optional)
+        if value:
+            out[optional] = value
+
+    return out
 
 
 def error(code: str, message: str, field=None) -> dict:

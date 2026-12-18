@@ -414,6 +414,19 @@ def _digest_for_assistant(result: dict) -> str:
         for g in gates:
             lines.append(f"- {g.get('id')}: {g.get('state')} - {g.get('evidence', '')}")
 
+    elig = result.get("eligibility") or {}
+    if elig.get("included") or elig.get("excluded"):
+        lines += ["", "## What was included, and what was left out",
+                  "(declared before the run, not chosen after seeing the answer)"]
+        for e in elig.get("included") or []:
+            lines.append(f"- INCLUDED {e.get('id')}: {e.get('rule')} "
+                         f"[{e.get('passed', 0)} passed, {e.get('failed', 0)} failed] "
+                         f"- {e.get('reason', '')}")
+        for e in elig.get("excluded") or []:
+            lines.append(f"- EXCLUDED {e.get('id')}: {e.get('rule')} "
+                         f"[removed {e.get('removed', 0)} {e.get('unit', '')}] "
+                         f"- {e.get('reason', '')}")
+
     lims = result.get("limitations") or []
     if lims:
         lines += ["", "## What this does NOT claim"]
