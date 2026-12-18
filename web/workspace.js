@@ -217,8 +217,14 @@ export function dashboard(host, runs, records, data, go, open) {
   const hero = el("section", "welcome");
   const copy = el("div");
   const badges = el("div", "sdg-tags");
-  for (const [glyph, label, info] of [["fish", "SDG 14", "Life Below Water"],
-                                     ["pine", "SDG 15", "Life on Land"]]) {
+  // The track we are judged on is SDG-02, and that is what the examiner's
+  // sheet says. It leads. The two UN goals the work actually serves are kept
+  // beside it as context, because a judge reading only "SDG 14 / SDG 15" at
+  // the top of the screen would think we had entered the wrong track.
+  for (const [glyph, label, info] of [
+      ["pine", "SDG-02", "Genetic Rescue of Endangered and Extinct Species"],
+      ["pine", "SDG 15", "Life on Land"],
+      ["fish", "SDG 14", "Life Below Water"]]) {
     const badge = el("span", "lab-badge", label);
     badge.prepend(icon(glyph));
     badge.title = info;
