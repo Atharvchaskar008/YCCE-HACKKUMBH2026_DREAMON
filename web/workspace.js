@@ -97,7 +97,8 @@ export function runList(host, runs, open, compact = false) {
     b.className = compact ? "nav-item" : "run-link";
     b.dataset.runId = r.run_id;
     const name = labels[runView(r)] || r.title;
-    const stamp = r.started_utc.slice(0, 16).replace("T", " ") + " UTC · Seed " + r.seed;
+    const source = r.demo ? "Demo · " + r.run_id.slice(-6) + " · " : "";
+    const stamp = source + r.started_utc.slice(0, 16).replace("T", " ") + " UTC · Seed " + r.seed;
     b.title = name + " · " + stamp;
     const copy = el("span");
     copy.append(el("b", "", name), el("small", "", stamp));
@@ -117,7 +118,7 @@ export function searchRuns(host, runs, open) {
   const filter = () => {
     const q = input.value.toLowerCase().trim();
     runList(list, runs.filter(r => [labels[r.feature], r.feature, r.seed, r.run_id, r.title,
-      r.headline, r.started_utc].join(" ").toLowerCase().includes(q)), open);
+      r.headline, r.started_utc, r.demo ? "demo" : ""].join(" ").toLowerCase().includes(q)), open);
   };
   host.append(input, list);
   input.oninput = filter;

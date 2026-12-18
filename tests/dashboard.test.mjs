@@ -109,7 +109,7 @@ test("history filters by topic, seed, date and ID, and opens the matching run", 
   const opened = [];
   const runs = [
     { feature: "genomics", seed: 42, run_id: "run-a", started_utc: "2026-11-01T10:00:00Z" },
-    { feature: "habitat", seed: 17, run_id: "run-b", started_utc: "2026-12-01T10:00:00Z" },
+    { feature: "habitat", seed: 17, run_id: "run-b", started_utc: "2026-12-01T10:00:00Z", demo: true },
   ];
   searchRuns(host, runs, id => opened.push(id));
   const input = host.children.find(n => n.type === "search");
@@ -125,6 +125,7 @@ test("history filters by topic, seed, date and ID, and opens the matching run", 
   assert.deepEqual(opened, ["run-b"]);
   assert.deepEqual(search("2026-11"), ["run-a"]);
   assert.deepEqual(search("RUN-B"), ["run-b"]);
+  assert.deepEqual(search("Demo"), ["run-b"]);
   assert.deepEqual(search("missing"), []);
   assert.deepEqual(search(""), ["run-a", "run-b"]);
 });
