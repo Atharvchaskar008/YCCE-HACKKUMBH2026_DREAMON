@@ -1,0 +1,232 @@
+/* =====================================================================
+ * DREAMON Field - for a forest beat guard, not a scientist.
+ *
+ * Every rule here is a consequence of the job, not a preference:
+ *
+ *   Used outdoors in direct sun   -> very high contrast, no mid greys on
+ *                                    light backgrounds, no thin strokes.
+ *   Used one-handed while walking -> 56px targets, controls in the lower
+ *                                    half of the screen, nothing in the
+ *                                    far top corners.
+ *   Used in Marathi and Hindi     -> generous line height, nothing sized
+ *                                    to fit an English word exactly.
+ *   Low-end shared Android phone  -> no framework, no web font, no shadow
+ *                                    stacks, no animation beyond a fade.
+ *   Gloved or wet hands           -> wide spacing between tap targets, so
+ *                                    a mis-tap costs nothing.
+ * ===================================================================== */
+
+:root {
+  --forest:      #14532d;
+  --forest-dark: #0b3a1e;
+  --leaf:        #bbf7d0;
+  --paper:       #ffffff;
+  --sand:        #f4f3ee;
+  --ink:         #10231a;
+  --ink-2:       #3f5c4c;
+  --line:        #cbd5d0;
+  --alert:       #b42318;
+  --alert-bg:    #fdecea;
+  --ok:          #0f7b4a;
+  --ok-bg:       #e7f5ee;
+  --warn:        #8a5a00;
+  --warn-bg:     #fff4db;
+
+  --tap: 56px;              /* minimum touch target, gloved hands */
+  --r: 12px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  background: var(--sand);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;              /* larger than a desktop base, on purpose */
+  line-height: 1.6;
+}
+
+body {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--tap) + 28px + env(safe-area-inset-bottom));
+}
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus {
+  left: 12px; top: 12px; z-index: 50;
+  background: var(--forest); color: #fff; padding: 14px 18px; border-radius: 8px;
+}
+
+/* ---------------------------------------------------------------- header */
+
+.bar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px calc(14px) 16px;
+  padding-top: calc(14px + env(safe-area-inset-top));
+  background: var(--forest);
+  color: #fff;
+}
+.bar-title { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+
+.lang {
+  min-width: 64px; min-height: 44px;
+  font: inherit; font-size: 15px; font-weight: 700; letter-spacing: .06em;
+  color: var(--forest); background: var(--leaf);
+  border: 0; border-radius: 999px; cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ main */
+
+main { padding: 18px 16px 8px; max-width: 760px; margin: 0 auto; }
+
+h1 { font-size: 24px; line-height: 1.3; margin: 0 0 6px; letter-spacing: -0.02em; }
+h2 { font-size: 19px; line-height: 1.35; margin: 26px 0 10px; }
+p  { margin: 0 0 14px; }
+.lede { color: var(--ink-2); font-size: 17px; }
+
+/* ------------------------------------------------------------- big choice */
+
+/* The report buttons. Two columns on a phone, a whole-width row when the
+   label is long - a wrapped label is better than a truncated one, because a
+   guard choosing the wrong category makes the record useless. */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 8px 0 18px;
+}
+.choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px;
+  min-height: 108px;
+  padding: 16px 12px;
+  font: inherit; font-size: 17px; font-weight: 600; line-height: 1.3;
+  text-align: center;
+  color: var(--ink); background: var(--paper);
+  border: 2px solid var(--line); border-radius: var(--r);
+  cursor: pointer;
+}
+.choice .ico { font-size: 30px; line-height: 1; }
+.choice[aria-pressed="true"] {
+  border-color: var(--forest); background: var(--leaf);
+}
+.choice:active { transform: scale(0.98); }
+
+/* --------------------------------------------------------------- buttons */
+
+.btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: var(--tap);
+  font: inherit; font-size: 18px; font-weight: 700;
+  color: #fff; background: var(--forest);
+  border: 0; border-radius: var(--r);
+  cursor: pointer;
+  margin: 8px 0;
+}
+.btn[disabled] { background: var(--line); color: var(--ink-2); }
+.btn.secondary {
+  color: var(--forest); background: var(--paper);
+  border: 2px solid var(--forest);
+}
+.btn:active { filter: brightness(0.94); }
+
+/* ----------------------------------------------------------------- cards */
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px;
+  margin: 0 0 14px;
+}
+.card h3 { margin: 0 0 6px; font-size: 17px; }
+.card p { margin: 0; color: var(--ink-2); font-size: 16px; }
+
+.stat { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+.stat .unit { font-size: 16px; font-weight: 500; color: var(--ink-2); }
+
+/* Status is never colour alone: each carries a word and a mark. */
+.flag {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 15px; font-weight: 700;
+  padding: 6px 12px; border-radius: 999px; border: 2px solid currentColor;
+}
+.flag-ok    { color: var(--ok);    background: var(--ok-bg); }
+.flag-warn  { color: var(--warn);  background: var(--warn-bg); }
+.flag-alert { color: var(--alert); background: var(--alert-bg); }
+
+/* ------------------------------------------------------------------ list */
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 0; border-bottom: 1px solid var(--line);
+}
+.rows li:last-child { border-bottom: 0; }
+.rows .ico { font-size: 24px; line-height: 1.2; }
+.rows .what { font-weight: 600; }
+.rows .when { color: var(--ink-2); font-size: 15px; }
+
+.empty {
+  padding: 28px 16px; text-align: center; color: var(--ink-2);
+  border: 2px dashed var(--line); border-radius: var(--r);
+}
+
+/* ------------------------------------------------------------- bottom tabs */
+
+/* Navigation sits at the bottom because a thumb reaches the bottom of a
+   phone and not the top of one. */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px;
+  min-height: var(--tap); padding: 8px 4px;
+  font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--ink-2); background: transparent; border: 0; cursor: pointer;
+}
+.tab .ico { font-size: 22px; line-height: 1; }
+.tab[aria-current="true"] { color: var(--forest); }
+.tab[aria-current="true"] .ico { transform: translateY(-1px); }
+
+/* --------------------------------------------------------------- entry */
+
+.entry { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.entry-inner { width: 100%; max-width: 440px; text-align: center; }
+.entry h1 { font-size: 30px; margin-bottom: 10px; }
+.entry .mark {
+  width: 72px; height: 72px; margin: 0 auto 18px;
+  display: grid; place-items: center;
+  background: var(--forest); color: var(--leaf);
+  border-radius: 20px; font-size: 34px;
+}
+.door {
+  display: block; width: 100%; text-align: left;
+  padding: 18px; margin: 12px 0;
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--r);
+  font: inherit; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.door:active { border-color: var(--forest); }
+.door strong { display: block; font-size: 19px; margin-bottom: 4px; }
+.door span { color: var(--ink-2); font-size: 16px; }
+
+/* Said plainly, because a password box that authenticates nothing would be
+   worse than no password box. */
+.notice {
+  margin-top: 20px; padding: 14px;
+  font-size: 15px; line-height: 1.55; color: var(--ink-2);
+  background: var(--warn-bg); border: 1px solid var(--warn);
+  border-radius: 10px; text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
