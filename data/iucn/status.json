@@ -1,0 +1,58 @@
+{
+  "tiger": {
+    "scientific_name": "Panthera tigris",
+    "category": "Endangered",
+    "population_trend": "Decreasing",
+    "assessment_year": 2021,
+    "publication_year": 2022,
+    "threats": ["Poaching of tigers and prey", "Habitat loss"],
+    "assessment_id": "T15955A214862019",
+    "source": "https://doi.org/10.2305/IUCN.UK.2022-1.RLTS.T15955A214862019.en"
+  },
+  "vaquita": {
+    "scientific_name": "Phocoena sinus",
+    "category": "Critically Endangered",
+    "population_trend": "Decreasing",
+    "assessment_year": 2022,
+    "publication_year": 2022,
+    "threats": ["Entanglement in gillnets, including illegal totoaba fisheries"],
+    "assessment_id": "T17028A214541137",
+    "source": "https://doi.org/10.2305/IUCN.UK.2022-1.RLTS.T17028A214541137.en"
+  },
+  "great-indian-bustard": {
+    "scientific_name": "Ardeotis nigriceps",
+    "category": "Critically Endangered",
+    "population_trend": "Decreasing",
+    "assessment_year": 2018,
+    "publication_year": 2018,
+    "threats": ["Grassland conversion", "Collisions with power lines", "Nest disturbance by dogs"],
+    "assessment_id": "T22691932A134188105",
+    "source": "https://doi.org/10.2305/IUCN.UK.2018-2.RLTS.T22691932A134188105.en",
+    "additional_source": "https://datazone.birdlife.org/species/factsheet/great-indian-bustard-ardeotis-nigriceps"
+  },
+  "northern-white-rhino": {
+    "scientific_name": "Ceratotherium simum ssp. cottoni",
+    "category": "Critically Endangered (Possibly Extinct in the Wild)",
+    "population_trend": "Decreasing",
+    "trend_year": 2008,
+    "trend_source": "https://rhinoresourcecenter.com/wp-content/uploads/2025/06/1310359576.pdf#page=5",
+    "assessment_year": "unknown",
+    "publication_year": 2020,
+    "threats": ["Poaching for horn", "Loss of protection during armed conflict"],
+    "assessment_id": "T4183A45813838",
+    "source": "https://doi.org/10.2305/IUCN.UK.2020-1.RLTS.T4183A45813838.en",
+    "additional_source": "https://iucn.org/news/species/202003/conservation-efforts-bring-cautious-hope-african-rhinos-iucn-red-list"
+  },
+  "thylacine-demo": {
+    "scientific_name": "Thylacinus cynocephalus",
+    "category": "Extinct",
+    "population_trend": "Not applicable",
+    "assessment_year": 2008,
+    "publication_year": 2008,
+    "threats": ["Historical persecution through bounty hunting"],
+    "assessment_id": "T21866A9332383",
+    "source": "https://doi.org/10.2305/IUCN.UK.2008.RLTS.T21866A9332383.en",
+    "additional_source": "https://nre.tas.gov.au/conservation/threatened-species-and-communities/lists-of-threatened-species/threatened-species-vertebrates/tasmanian-tiger-or-thylacine",
+    "later_record": "https://doi.org/10.2305/IUCN.UK.2016-2.RLTS.T21866A21949291.en"
+  }
+}

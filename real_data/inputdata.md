@@ -47,6 +47,45 @@ Built from **real public biodiversity occurrences, elevation rasters, and daily 
 
 ---
 
+### WorldClim comparison for the rewilding twin
+
+[`worldclim_bio_central_india.csv`](habitat/worldclim_bio_central_india.csv)
+contains 192 samples of BIO1 (annual mean °C) and BIO12 (annual precipitation
+in mm) from [WorldClim 2.1](https://www.worldclim.org/data/worldclim21.html),
+1970–2000 normals at 10 arc minutes. Credit Fick & Hijmans (2017),
+[WorldClim 2](https://doi.org/10.1002/joc.5086).
+
+To reproduce, download [the original GeoTIFF archive](https://geodata.ucdavis.edu/climate/worldclim/2_1/base/wc2.1_10m_bio.zip)
+and run `python data/worldclim/extract.py wc2.1_10m_bio.zip` with Pillow installed.
+The extractor checks the archive SHA-256 and samples the containing pixel at each
+ERA5 latitude and longitude, using the east/south pixel on boundaries. No spatial
+averaging or temperature rescaling is applied. The LF-normalized CSV SHA-256 is
+`6361f9a04fb15da7ae8d4c29058d45738f899e53d7c07ef547324ffec911a45e`.
+
+Use `climate_source` equal to `worldclim` or `era5` in a habitat payload.
+Both use the same habitat response settings and approximate 30 km cell size.
+These runs recompute suitability from climate and do not reuse the separate
+upland-refuge HSI columns above. WC-M1 and WC-M2 report paired mean absolute
+differences of 0.560 °C and 154.830 mm/year across 192 cells. Different time
+periods, resolution and methods all affect these differences. This comparison
+cannot establish the accuracy of either habitat scores or population estimates.
+
+### Red List context
+
+[`data/iucn/status.json`](../data/iucn/status.json) is a dated, manually curated
+snapshot. Each record links its assessment DOI, identifies the taxon and lists
+threats. Check the DOI and supplementary links before field use. The northern
+white rhino category comes from the 2020 publication. Its assessment date is
+unverified, so the trend is attributed separately to the 2008 subspecies record.
+The thylacine example uses a dated 2008 assessment and links the later 2016
+record. Extinction has no living population trend.
+
+Pass `species_id` equal to `tiger`, `vaquita`, `great-indian-bustard`,
+`northern-white-rhino` or `thylacine-demo` to habitat or trophic. The Central
+India grids default to tiger and synthetic runs have no default species.
+Species context adds dated warnings only. The terrestrial food chain is
+unsuitable for marine species and is not calibrated for any of these taxa.
+
 ## 3. Reproducibility & Validation Runner
 
 - **Script:** `real_data/run_real_tests.py` (writes full JSON report to `real_data/real_test_results.json`)
