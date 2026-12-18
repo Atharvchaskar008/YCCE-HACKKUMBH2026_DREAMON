@@ -1,5 +1,6 @@
 import { STRINGS as STR, LANGS, initialLanguage } from "/field/i18n.js";
 import { drawGrid } from "/field/map.js";
+import { icon } from "/field/icons.js";
 
 /**
  * DREAMON Field - the screen for the person who walks the forest.
@@ -27,10 +28,14 @@ import { drawGrid } from "/field/map.js";
 let LANG = initialLanguage();
 const t = () => STR[LANG] || STR.en;
 
+// Icon NAMES, drawn as SVG. Emoji were replaced because they render from a
+// font the device supplies: on the older Android phones this app is for,
+// several were missing, monochrome, or drawn in a different style, and a
+// guard choosing between eight categories needs them to look like a set.
 const KIND_ICON = {
-  pugmark: "\u{1F43E}", carcass: "\u{1F480}", snare: "\u{26D3}",
-  conflict: "\u{26A0}", felling: "\u{1FA93}", fire: "\u{1F525}",
-  sighting: "\u{1F405}", other: "\u{1F4CD}",
+  pugmark: "pugmark", carcass: "carcass", snare: "snare",
+  conflict: "conflict", felling: "felling", fire: "fire",
+  sighting: "sighting", other: "other",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -118,11 +123,13 @@ function render() {
 function renderTabs() {
   const nav = $("tabs");
   nav.replaceChildren();
-  for (const [id, icon] of [["report", "\u{270D}"], ["here", "\u{1F4CD}"],
-                            ["watch", "\u{1F441}"], ["queue", "\u{1F4E4}"]]) {
+  for (const [id, glyph] of [["report", "tabReport"], ["here", "tabHere"],
+                             ["watch", "tabWatch"], ["queue", "tabQueue"]]) {
     const b = el("button", "tab");
     b.type = "button";
-    b.appendChild(el("span", "ico", icon));
+    const ic = el("span", "ico");
+    ic.appendChild(icon(glyph, 23));
+    b.appendChild(ic);
     b.appendChild(el("span", null, t().tabs[id]));
     b.setAttribute("aria-current", String(VIEW === id));
     b.addEventListener("click", () => { VIEW = id; pendingKind = null; render(); });
@@ -140,7 +147,9 @@ function screenReport(main) {
   for (const [kind, label] of Object.entries(t().kinds)) {
     const b = el("button", "choice");
     b.type = "button";
-    b.appendChild(el("span", "ico", KIND_ICON[kind] || "\u{1F4CD}"));
+    const ic = el("span", "ico");
+    ic.appendChild(icon(KIND_ICON[kind] || "other", 30));
+    b.appendChild(ic);
     b.appendChild(el("span", null, label));
     b.setAttribute("aria-pressed", String(pendingKind === kind));
     b.addEventListener("click", () => { pendingKind = kind; render(); });
@@ -244,17 +253,22 @@ async function screenHere(main) {
   if (cell.hsi === null || Number.isNaN(cell.hsi)) {
     // Unknown is never drawn as zero. The whole project rests on this.
     card.appendChild(el("p", null, t().cellUnknownWhy));
-    const f = el("span", "flag flag-warn", "? " + t().cellUnknown);
+    const f = el("span", "flag flag-warn");
+    f.appendChild(icon("unknown", 17));
+    f.appendChild(document.createTextNode(t().cellUnknown));
     card.appendChild(f);
   } else {
     const v = el("div", "stat");
     v.appendChild(document.createTextNode(cell.hsi.toFixed(2)));
     v.appendChild(el("span", "unit", " / 1.00"));
     card.appendChild(v);
-    const band = cell.hsi >= 0.6 ? ["flag-ok", "\u2713 " + t().bandGood]
-               : cell.hsi >= 0.3 ? ["flag-warn", "~ " + t().bandMarginal]
-               : ["flag-alert", "! " + t().bandPoor];
-    card.appendChild(el("span", `flag ${band[0]}`, band[1]));
+    const band = cell.hsi >= 0.6 ? ["flag-ok", "check", t().bandGood]
+               : cell.hsi >= 0.3 ? ["flag-warn", "warn", t().bandMarginal]
+               : ["flag-alert", "alert", t().bandPoor];
+    const bf = el("span", `flag ${band[0]}`);
+    bf.appendChild(icon(band[1], 17));
+    bf.appendChild(document.createTextNode(band[2]));
+    card.appendChild(bf);
   }
   host.appendChild(card);
 
@@ -311,7 +325,9 @@ async function screenWatch(main) {
   const ul = el("ul", "rows");
   for (const c of watch) {
     const li = el("li");
-    li.appendChild(el("span", "ico", c.records ? "\u{1F43E}" : "\u{1F50D}"));
+    const wi = el("span", "ico");
+    wi.appendChild(icon(c.records ? "pugmark" : "tabWatch", 24));
+    li.appendChild(wi);
     const d = el("div");
     d.appendChild(el("div", "what",
       `${c.lat.toFixed(2)}, ${c.lon.toFixed(2)}`));
@@ -337,13 +353,18 @@ function screenQueue(main) {
   }
 
   if (!navigator.onLine) {
-    main.appendChild(el("p", "flag flag-warn", "\u26A0 " + t().offline));
+    const off = el("p", "flag flag-warn");
+    off.appendChild(icon("warn", 17));
+    off.appendChild(document.createTextNode(t().offline));
+    main.appendChild(off);
   }
 
   const ul = el("ul", "rows");
   for (const r of rows) {
     const li = el("li");
-    li.appendChild(el("span", "ico", KIND_ICON[r.kind] || "\u{1F4CD}"));
+    const ri = el("span", "ico");
+    ri.appendChild(icon(KIND_ICON[r.kind] || "other", 24));
+    li.appendChild(ri);
     const d = el("div");
     d.appendChild(el("div", "what", t().kinds[r.kind] || r.kind));
     const when = new Date(r.recorded_utc);
@@ -352,35 +373,101 @@ function screenQueue(main) {
     d.appendChild(el("div", "when",
       `${when.toLocaleString()} \u00b7 ${place}`));
     if (r.note) d.appendChild(el("div", "when", r.note));
-    d.appendChild(el("span", `flag ${r.sent ? "flag-ok" : "flag-warn"}`,
-      (r.sent ? "\u2713 " : "\u23F3 ") + (r.sent ? t().sent : t().pending)));
+    const sf = el("span", `flag ${r.sent ? "flag-ok" : "flag-warn"}`);
+    sf.appendChild(icon(r.sent ? "check" : "warn", 16));
+    sf.appendChild(document.createTextNode(r.sent ? t().sent : t().pending));
+    d.appendChild(sf);
     li.appendChild(d);
     ul.appendChild(li);
   }
   main.appendChild(ul);
 }
 
+/* ------------------------------------------------------------- language
+ *
+ * A real selector, not a cycling button.
+ *
+ * What this replaces was broken in two ways. By design it showed only the
+ * CURRENT language, so a reader could not see the others existed, could not
+ * tell what tapping would do, and had to pass through Hindi to get from
+ * English to Marathi - the worst possible control for the one person who
+ * cannot read the interface yet. It was also broken in fact: a service-worker
+ * registration had been inserted into the middle of the function, so it set
+ * the language and then never re-rendered.
+ *
+ * The sheet lists every language in its OWN script first, so a Marathi
+ * speaker recognises मराठी without reading a word of English.
+ */
+
+function setLangButton() {
+  const b = $("lang-btn");
+  b.replaceChildren();
+  b.appendChild(icon("globe", 18));
+  b.appendChild(el("span", null, STR[LANG].code));
+  b.setAttribute("aria-label", `Language: ${STR[LANG].nativeName}. Tap to change.`);
+}
+
+const ENDONYM = { en: "English", mr: "Marathi", hi: "Hindi" };
+
+function openLanguageSheet() {
+  const back = el("div", "sheet-backdrop");
+  const sheet = el("div", "sheet");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", "Language / \u092D\u093E\u0937\u093E");
+
+  const head = el("div", "sheet-head");
+  head.appendChild(icon("globe", 22));
+  head.appendChild(el("span", null, "Language \u00b7 \u092D\u093E\u0937\u093E"));
+  sheet.appendChild(head);
+
+  const close = () => {
+    back.remove();
+    document.removeEventListener("keydown", onKey);
+    $("lang-btn").focus();
+  };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+
+  for (const code of LANGS) {
+    const row = el("button", "sheet-row");
+    row.type = "button";
+    row.setAttribute("aria-current", String(code === LANG));
+    const names = el("div");
+    names.appendChild(el("strong", null, STR[code].nativeName));
+    names.appendChild(el("span", null, ENDONYM[code] || code));
+    row.appendChild(names);
+    if (code === LANG) row.appendChild(icon("check", 22));
+    row.addEventListener("click", () => {
+      LANG = code;
+      localStorage.setItem("dreamon.field.lang", LANG);
+      document.documentElement.lang = LANG;
+      setLangButton();
+      close();
+      render();
+    });
+    sheet.appendChild(row);
+  }
+
+  back.addEventListener("click", (e) => { if (e.target === back) close(); });
+  document.addEventListener("keydown", onKey);
+  back.appendChild(sheet);
+  document.body.appendChild(back);
+  sheet.querySelector(".sheet-row").focus();
+}
+
 /* ------------------------------------------------------------------- boot */
 
-function cycleLanguage() {
-  const codes = LANGS;
-  LANG = codes[(codes.indexOf(LANG) + 1) % codes.length];
-  localStorage.setItem("dreamon.field.lang", LANG);
-  // Offline is the primary mode, so the worker is registered before anything
-// else happens on the page.
+// Offline is the primary mode, so the worker is registered on load. It is
+// deliberately outside every other function: putting it inside one is how
+// the language switch came to be broken.
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/field/sw.js", { scope: "/field/" })
     .catch(() => { /* the app still works; it just will not open offline */ });
 }
 
 document.documentElement.lang = LANG;
-  $("lang-btn").textContent = t().code;
-  render();
-}
-
-document.documentElement.lang = LANG;
-$("lang-btn").textContent = t().code;
-$("lang-btn").addEventListener("click", cycleLanguage);
+setLangButton();
+$("lang-btn").addEventListener("click", openLanguageSheet);
 window.addEventListener("online", () => { if (VIEW === "queue") render(); });
 window.addEventListener("offline", () => { if (VIEW === "queue") render(); });
 render();
