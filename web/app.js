@@ -1306,47 +1306,14 @@ const MCP_QUESTIONS = [
 
 async function renderMcp(host) {
   const head = el("div", "viewhead");
-  head.appendChild(el("h1", null, "Let a department's assistant call these modules"));
-  head.appendChild(el("p", "lede",
-    "A forest department already has staff who ask questions in ordinary language. MCP "
-    + "(Model Context Protocol) lets an AI assistant call these modules directly instead of "
-    + "somebody driving this dashboard by hand. The assistant decides what to ask. The "
-    + "Python here decides what is true."));
-  host.appendChild(head);
+  head.appendChild(el("h1", null, "MCP Server"));
+  const state = el("p", "lede", "Connecting…");
+  head.append(state);
+  host.append(head);
 
-  const claim = el("section", "briefing");
-  claim.appendChild(el("h2", "briefing-h", "Why this is not just a chatbot"));
-  claim.appendChild(el("p", "briefing-q",
-    "An assistant wired to this server cannot invent a number, because it never computes one."));
-  const grid = el("div", "briefing-grid");
-  const cell = (k, v) => {
-    const c = el("div", "briefing-cell");
-    c.appendChild(el("h3", null, k));
-    c.appendChild(el("p", null, v));
-    return c;
-  };
-  grid.appendChild(cell("What it gets back",
-    "The same result object this dashboard renders: the figures, the formula behind each one, "
-    + "the scientific checks with their evidence, the limitations, and a fingerprint of the "
-    + "exact inputs."));
-  grid.appendChild(cell("Why you can check it",
-    "Every answer carries a run id. Open it in the Inspector and you see the run that produced "
-    + "it, unchanged. A figure that cannot be traced back did not come from here."));
-  grid.appendChild(cell("Where the data stays",
-    "Run locally, nothing is reachable from the internet and no sensitive coordinate leaves "
-    + "the machine. Published tiger locations have been used by poachers, so this is not a "
-    + "theoretical concern."));
-  claim.appendChild(grid);
-  host.appendChild(claim);
-
-  // ---- connect
-  const conn = el("section", "figures");
-  const cp = el("figure", "bioplate");
-  cp.appendChild(el("figcaption", "bioplate-title", "Connect an assistant to it"));
-  cp.appendChild(el("p", "bioplate-cap",
-    "Two transports. Use the local one for a department: it is a pipe between two processes "
-    + "on one machine and is not addressable from the network. Use the hosted one only to "
-    + "inspect the server."));
+  const conn = el("details", "evi");
+  conn.append(el("summary", "", "Connection settings"));
+  const cp = el("div", "evi-body");
   const pre = el("pre", "codeblock");
   pre.textContent =
     '# Local transport - the one a department should run\n'
@@ -1364,23 +1331,15 @@ async function renderMcp(host) {
     + '# Hosted transport - for inspection only, no authentication\n'
     + 'curl -s ' + location.origin + '/mcp';
   cp.appendChild(pre);
-  const warn = el("p", "bioplate-cap");
-  warn.appendChild(el("strong", null, "Do not deploy the hosted transport for real use. "));
-  warn.appendChild(document.createTextNode(
-    "An MCP server open to the internet lets anyone run your compute, and this one has no "
-    + "authentication. It is here so a reviewer can inspect the protocol."));
-  cp.appendChild(warn);
-  conn.appendChild(cp);
-  host.appendChild(conn);
-
-  // ---- tools
-  const tools = el("section");
-  tools.appendChild(el("h2", "sec-h", "What the assistant can call"));
+  cp.append(el("p", "warn", "Local use only. The HTTP endpoint has no authentication."));
+  conn.append(cp);
+  const tools = el("details", "evi");
+  tools.append(el("summary", "", "Available tools"));
   const tbody = el("div", "mcp-tools");
   tools.appendChild(tbody);
-  host.appendChild(tools);
   try {
-    const info = await (await fetch("/mcp")).json();
+    const info = await api("/mcp");
+    state.textContent = "Connected · " + info.tools.length + " tools · " + info.protocolVersion;
     const tl = el("table", "dt");
     const thead = el("thead");
     const htr = el("tr");
@@ -1395,21 +1354,12 @@ async function renderMcp(host) {
     }
     tl.appendChild(tb);
     tbody.appendChild(tl);
-    tbody.appendChild(el("p", "tiny muted",
-      `${info.tools.length} tools, protocol ${info.protocolVersion}, served by `
-      + `${info.server.name} ${info.server.version}.`));
   } catch (e) {
-    tbody.appendChild(el("p", "warn",
-      "Could not reach /mcp on this host: " + (e && e.message ? e.message : e)));
+    state.textContent = "Disconnected";
+    tbody.append(el("p", "warn", e.message));
   }
-
-  // ---- questions
-  const qs = el("section");
-  qs.appendChild(el("h2", "sec-h", "Questions worth asking it"));
-  qs.appendChild(el("p", "lede",
-    "The last group matters most in a demonstration: those are questions the assistant should "
-    + "decline or qualify, because the answer is not in any tool. An assistant that answers "
-    + "them anyway is guessing, and you want to be the one who points that out."));
+  const qs = el("details", "evi");
+  qs.append(el("summary", "", "Sample questions"));
   for (const g of MCP_QUESTIONS) {
     const box = el("div", "qgroup");
     box.appendChild(el("h3", null, g.group));
@@ -1434,15 +1384,11 @@ async function renderMcp(host) {
     box.appendChild(ul);
     qs.appendChild(box);
   }
-  host.appendChild(qs);
 
   // ---- live console
   const live = el("section", "figures");
   const lp = el("figure", "bioplate");
-  lp.appendChild(el("figcaption", "bioplate-title", "See the protocol for yourself"));
-  lp.appendChild(el("p", "bioplate-cap",
-    "This issues a real JSON-RPC call against this server's /mcp endpoint and prints both "
-    + "halves of the exchange. It is the same handler the local transport uses."));
+  lp.append(el("figcaption", "bioplate-title", "Live console"));
   const row = el("div", "row");
   const outp = el("pre", "codeblock mcp-out");
   outp.textContent = "Nothing sent yet.";
@@ -1487,7 +1433,7 @@ async function renderMcp(host) {
   lp.appendChild(row);
   lp.appendChild(outp);
   live.appendChild(lp);
-  host.appendChild(live);
+  host.append(live, tools, conn, qs);
 }
 
 

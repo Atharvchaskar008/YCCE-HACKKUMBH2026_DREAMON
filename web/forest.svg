@@ -1,4 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 310" fill="none">
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      .flock {animation:glide 25s -9s linear infinite}
+      .wings {transform-origin:15px 8px;animation:beat 3.4s ease-in-out infinite}
+      .second {animation-delay:-1.2s}
+      .third {animation-delay:-2.8s}
+      .reflection {animation:ripple 5s ease-in-out infinite alternate}
+      .surface {animation:ripple 7s -3s ease-in-out infinite alternate-reverse}
+      .halo {animation:glow 7s ease-in-out infinite alternate}
+    }
+    @keyframes glide {
+      0% {transform:translate(-165px,8px);opacity:0}
+      12% {opacity:1}
+      35% {transform:translate(0,-6px)}
+      74% {transform:translate(166px,3px);opacity:1}
+      100% {transform:translate(345px,-18px);opacity:0}
+    }
+    @keyframes beat {
+      0%,40%,80%,100% {transform:scaleY(1)}
+      20%,60% {transform:scaleY(-.45)}
+    }
+    @keyframes ripple {
+      from {transform:translateX(-6px);opacity:.5}
+      to {transform:translateX(9px);opacity:.95}
+    }
+    @keyframes glow {from {opacity:.26} to {opacity:.55}}
+  </style>
   <defs>
     <linearGradient id="sky" x2="0" y2="1">
       <stop stop-color="#74ccce"/><stop offset=".62" stop-color="#ffedb1"/>
@@ -21,7 +48,7 @@
     <path id="bird" d="M0 0q10 0 14 8Q19-1 31-2" stroke="#123f39" stroke-linecap="round" stroke-width="3"/>
   </defs>
   <path fill="url(#sky)" d="M0 0h940v310H0z"/>
-  <circle cx="649" cy="98" r="75" fill="#fff3bd" opacity=".4"/>
+  <circle class="halo" cx="649" cy="98" r="75" fill="#fff3bd" opacity=".4"/>
   <circle cx="649" cy="98" r="55" fill="#fff5c8"/>
   <path d="M356 89h164m191 1h66m-213 16h88m-272-42h65" stroke="#fff7d4" stroke-width="4" stroke-linecap="round" opacity=".68"/>
   <path fill="#69ae9e" d="M0 182L338 75l99 44 63-35 103 64 76-41 29 11 113-79 119 30v165H0Z"/>
@@ -34,8 +61,8 @@
     <use href="#grove" transform="translate(740 116) scale(.58)"/>
   </g>
   <path fill="url(#water)" d="M0 176h940v134H0z"/>
-  <path d="M619 179h65m-93 5h103m-67 6h33m-50 9h70m-36 7h64m-93 12h53m-119 11h82m-54 15h30m31 12h90" opacity=".76" stroke="#fff2b5" stroke-width="3" stroke-linecap="round"/>
-  <path d="M449 209h108m-61 11h65m105 10h138m-380 16h76m-3 23h44m138-3h120m-281 22h175m-114 10h49" stroke="#acf4e5" stroke-width="3" stroke-linecap="round"/>
+  <path class="reflection" d="M619 179h65m-93 5h103m-67 6h33m-50 9h70m-36 7h64m-93 12h53m-119 11h82m-54 15h30m31 12h90" opacity=".76" stroke="#fff2b5" stroke-width="3" stroke-linecap="round"/>
+  <path class="surface" d="M449 209h108m-61 11h65m105 10h138m-380 16h76m-3 23h44m138-3h120m-281 22h175m-114 10h49" stroke="#acf4e5" stroke-width="3" stroke-linecap="round"/>
   <path fill="#14594c" d="M0 103q323-33 460 65l98 15-109 5L0 210Zm940 15-119 39-93 33 212 13Z"/>
   <g fill="#14594c">
     <use href="#grove" transform="translate(306 74) scale(1.2)"/>
@@ -56,7 +83,10 @@
     <path d="M717 169l-9-12 15 8 10-9-4 13Z"/>
     <path d="M718 168q-15-12-15-27m6 16-14-9m28 18q11-16 4-32m2 14 10-10m-16 22-7-17" stroke="#062f2a" stroke-width="3" stroke-linecap="round"/>
   </g>
-  <use href="#bird" x="549" y="53"/><use href="#bird" transform="translate(590 40) scale(.64)"/>
-  <use href="#bird" transform="translate(579 76) scale(.68)"/>
+  <g class="flock">
+    <g transform="translate(549 53)"><use class="wings" href="#bird"/></g>
+    <g transform="translate(590 40) scale(.64)"><use class="wings second" href="#bird"/></g>
+    <g transform="translate(579 76) scale(.68)"><use class="wings third" href="#bird"/></g>
+  </g>
   <path fill="url(#shade)" d="M0 0h460v310H0z"/>
 </svg>

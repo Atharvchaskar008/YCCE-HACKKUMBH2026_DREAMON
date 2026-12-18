@@ -18,10 +18,10 @@ const groups = [
 ];
 export const corridorViews = ["critical_habitat", "weaklinks", "corridors"];
 export const runView = run => run.feature === "habitat" && run.title === labels.food ? "food" : run.feature;
-export const parentView = id => corridorViews.includes(id) ? "critical_habitat"
-  : id === "mcp" ? "settings" : id;
+export const parentView = id => corridorViews.includes(id) ? "critical_habitat" : id;
 
 const paths = {
+  mcp: "M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0Zm7 10v4",
   fish: "M7 12Q14 2 22 12Q14 22 7 12L2 17V7ZM17 10.5v.5M14 7l-3-3-2 5",
   pine: "M12 2l6 8h-3l5 7H4l5-7H6ZM12 17v5M7 22h10",
   new: "M12 4v16M4 12h16",
@@ -78,7 +78,7 @@ export function buildRail(go) {
     group.append(...items.map(nav));
     document.getElementById("tools").append(group);
   }
-  document.getElementById("settings-link").append(nav("settings"));
+  document.getElementById("settings-link").append(nav("mcp"), nav("settings"));
 }
 
 export function pageTitle(host, title, text) {

@@ -202,3 +202,21 @@ body, .shell {background:var(--paper); color:var(--ink)}
   .viewhead h1 {font-size:23px}
 }
 @media print { .shell {display:block} }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes settle {
+    from {opacity:0;transform:translateY(10px)}
+    to {opacity:1;transform:translateY(0)}
+  }
+  .welcome,.viewhead,.score-card,.quick,.dash-lower,.food-result {
+    animation:settle .32s cubic-bezier(.2,.75,.25,1) backwards;
+  }
+  .score-card:nth-child(1) {animation-delay:.04s}
+  .score-card:nth-child(2) {animation-delay:.08s}
+  .score-card:nth-child(3) {animation-delay:.12s}
+  .score-card:nth-child(4) {animation-delay:.16s}
+  .quick {animation-delay:.19s}
+  .dash-lower {animation-delay:.22s}
+  .go-pill,.score-card,.quick-link,.run-link {transition:transform .18s ease,filter .18s ease}
+  .quick-link .task-icon {transition:transform .22s ease}
+  .quick-link:hover .task-icon {transform:rotate(-8deg) scale(1.08)}
+}
