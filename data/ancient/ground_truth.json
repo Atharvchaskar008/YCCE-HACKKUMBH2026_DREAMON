@@ -1,0 +1,22 @@
+{
+  "note": "SYNTHETIC ancient-DNA fixture derived from Elephas maximus DQ648866.1[198:318] with planted terminal deamination.",
+  "length_nt": 120,
+  "planted_5p_ct_positions_0based": [
+    0,
+    2,
+    5
+  ],
+  "planted_3p_ga_positions_0based": [
+    114,
+    116,
+    119
+  ],
+  "planted_interior_biological_snps_0based": [
+    {
+      "pos": 48,
+      "ref": "T",
+      "alt": "G"
+    }
+  ],
+  "expected_reclassified_count": 6
+}
