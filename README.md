@@ -96,6 +96,27 @@ for the contract, the real datasets, the evaluation report and every saved run.
 > `dreamon.result.v1` envelope the dashboard renders - metrics, citations, gates with their
 > evidence, limitations, and an `inputs_digest` that reproduces the run.
 
+### Two transports, one handler
+
+MCP defines a local transport and a remote one, and DREAMON speaks both from the same
+`handle()` function, so they cannot answer differently:
+
+| Transport | How to reach it | Use it for |
+|---|---|---|
+| **stdio** (recommended) | `python mcp_server.py` | **A department.** Nothing is reachable from the internet; sensitive coordinates never leave the machine. |
+| **Streamable HTTP** | `POST` JSON-RPC to [`/mcp`](https://dreamon-green.vercel.app/mcp) | **Reviewers.** Convenient to inspect; `GET /mcp` describes the server in a browser. |
+
+```bash
+curl -s https://dreamon-green.vercel.app/mcp                       # describes the server
+curl -s -X POST https://dreamon-green.vercel.app/mcp \
+     -H 'Content-Type: application/json' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'            # speaks the protocol
+```
+
+> **The hosted endpoint is for inspection, not for deployment.** An MCP server open to the
+> internet lets anyone run your compute, which is the opposite of what a wildlife department
+> needs. The endpoint says so itself when you GET it.
+
 It imports the module registry, loader and run store **from `server.py` itself** rather than
 copying them, so the web dashboard, the CLI evaluator and the MCP server cannot drift apart - a
 test asserts a run made over MCP yields the same `inputs_digest` as the same run made directly.

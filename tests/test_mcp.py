@@ -210,3 +210,41 @@ def test_instructions_tell_the_assistant_not_to_invent_figures():
     ins = msgs[0]["result"]["instructions"].lower()
     assert "unknown" in ins and "never be reported as zero" in ins
     assert "cannot produce these figures yourself" in ins
+
+
+# ------------------------------------------------- the HTTP (remote) transport
+
+def test_http_and_stdio_transports_share_one_handler():
+    """MCP defines two transports. They must not be two implementations.
+
+    The web server's /mcp endpoint delegates to the same handle() the stdio
+    transport uses, so a department running it locally and a reviewer poking the
+    hosted URL get identical answers. If someone ever forked the routing, this
+    test is what notices.
+    """
+    import server as web
+
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    assert "from mcp_server import handle" in src, (
+        "server.py no longer delegates /mcp to mcp_server.handle(); the two "
+        "transports would be free to diverge"
+    )
+    assert hasattr(mcp_server, "handle")
+    # And the registry the HTTP side advertises is the same object.
+    assert web.FEATURES is mcp_server.dreamon.FEATURES
+
+
+def test_the_remote_transport_tells_the_reader_to_prefer_stdio():
+    """A public MCP endpoint is a convenience for reviewers, not the posture a
+    department should adopt; the endpoint has to say so itself."""
+    import server as web
+
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    i = src.index('if path == "/mcp":')
+    # Source strings wrap across lines, so assert on phrases that survive that.
+    note = src[i:i + 1600].replace("\n", " ")
+    note = " ".join(note.split())
+    assert "department" in note, "the endpoint does not mention who should run it"
+    assert "not reachable from the internet" in note, (
+        "the endpoint does not say that the local transport is the private one"
+    )

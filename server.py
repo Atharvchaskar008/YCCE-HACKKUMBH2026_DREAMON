@@ -336,6 +336,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"questions": SUGGESTED_QUESTIONS})
         if path == "/api/presets":
             return self._send(200, {"presets": PRESETS})
+        if path == "/mcp":
+            from mcp_server import (PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION,
+                                    _public_tools, list_resources)
+            return self._send(200, {
+                "server": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "protocolVersion": PROTOCOL_VERSION,
+                "transport": "Streamable HTTP - POST JSON-RPC 2.0 to this same URL",
+                "note": ("This endpoint is the remote transport for the DREAMON MCP server. "
+                         "GET describes it; POST speaks the protocol. For a conservation "
+                         "department the stdio transport (python mcp_server.py) is the one to "
+                         "deploy, because it keeps sensitive data on the department's own "
+                         "machine and is not reachable from the internet."),
+                "tools": [{"name": t["name"], "title": t["title"]} for t in _public_tools()],
+                "resources": [r["uri"] for r in list_resources()["resources"]
+                              if not r["uri"].startswith("dreamon://runs/")],
+                "docs": "/docs/MCP_SERVER.md",
+            })
         if path == "/api/labguide":
             return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":
@@ -394,6 +411,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, ask_copilot(ctx, q, arts))
             except ValueError as e:
                 return self._fail(400, "invalid_input", str(e))
+        if path == "/mcp":
+            # The same handle() the stdio transport uses, so the two transports
+            # cannot answer differently. Imported lazily because mcp_server
+            # imports this module for the registry and run store.
+            from mcp_server import handle, _RpcError
+            rid = body.get("id")
+            try:
+                result = handle(body)
+            except _RpcError as e:
+                return self._send(200, {"jsonrpc": "2.0", "id": rid,
+                                        "error": {"code": e.code, "message": e.message}})
+            except Exception as e:
+                traceback.print_exc()
+                return self._send(200, {"jsonrpc": "2.0", "id": rid,
+                                        "error": {"code": -32603,
+                                                  "message": f"{type(e).__name__}: {e}"}})
+            if result is None or rid is None:
+                return self._send(202, {"ok": True})
+            return self._send(200, {"jsonrpc": "2.0", "id": rid, "result": result})
         if path == "/api/explain":
             rid = body.get("run_id")
             run = STORE.get(rid) if rid else body.get("result")
