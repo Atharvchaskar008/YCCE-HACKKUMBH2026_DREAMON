@@ -17,11 +17,14 @@ Fetched via the official Ensembl REST API wrapper (`ensembl_database` skill, `ht
 | `real_data/genomics/felis_catus_TRPV3_cds.fasta` | **Domestic Cat** (*Felis catus*, living felid surrogate) | Gene `ENSFCTG00005025000`, Transcript `ENSFCTT00005071149.1` (`F.catus_Fca126_mat1.0`) | `E1:13556265-13586849` (strand `+1`, 18 exons / CDS) | `2,376 nt` | `d9827859794d988c` | 100% match to `ENSFCTP00005050538.1` (`791 aa`) |
 | `real_data/crispr/felis_catus_TRPV3_locus.fasta` | **Domestic Cat** full `TRPV3` genomic locus (PAM & off-target scan) | `ENSFCTG00005025000.1` (`F.catus_Fca126_mat1.0`) | `chrE1:13553687-13588140` (`+1`) | `34,454 bp` | `6ecc1d573dab6fa9` | Full intronic + exonic DNA span |
 | `real_data/crispr/panthera_leo_TRPV3_locus.fasta` | **African Lion** full `TRPV3` genomic locus (PAM & off-target scan) | `ENSPLOG00000009747.1` (`PanLeo1.0`) | `chrE2:34958092-34988510` (`+1`) | `30,419 bp` | `2f783fcbfd85928a` | Full intronic + exonic DNA span |
+| `real_data/genomics/mammuthus_primigenius_MC1R_cds.fasta` | **Woolly Mammoth** (*Mammuthus primigenius*, Extinct — haplotype 2 `MC1R`) | NCBI GenBank `DQ648859.1` | `DQ648859.1:283..1236` (strand `+1`, single-exon CDS) | `954 nt` | `14938cfb50aee6dc` | 100% match to `ABG37011.1` (`317 aa`) |
+| `real_data/genomics/elephas_maximus_MC1R_cds.fasta` | **Asian Elephant** (*Elephas maximus*, Endangered — living surrogate `MC1R`) | NCBI GenBank `DQ648866.1` | `DQ648866.1:1..954` (strand `+1`, single-exon CDS) | `954 nt` | `3d22dc79617b07fe` | 100% match to `ABG37018.1` (`317 aa`) |
 
 ### How the CDS Sequences Were Built & Verified
 1. Queried `resolve-gene TRPV3` and `transcript-structure` in Ensembl to retrieve exact exon boundaries and canonical transcripts.
 2. Fetched raw genomic DNA spans (`get-sequence`) across each gene region.
 3. Spliced coding exons in strand order (reverse-complementing each `-1` strand exon for `PanTig1.0`) using `shared.bio.revcomp`, and asserted `shared.bio.translate(cds).rstrip("*") == official_ensembl_protein` (`ENSPTIP00000022856.1`, `ENSPLOP00000013622.1`, `ENSFCTP00005050538.1`) with **zero mismatches**.
+4. Fetched the extinct Woolly Mammoth (`DQ648859.1`) and living Asian Elephant (`DQ648866.1`) `MC1R` GenBank records via NCBI E-utilities (`efetch`), extracted their complete single-exon coding sequences (`283..1236` and `1..954`), and verified `shared.bio.translate(cds).rstrip("*")` matches NCBI proteins `ABG37011.1` and `ABG37018.1` (`317 aa`) with zero mismatches.
 
 ---
 
