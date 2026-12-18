@@ -249,3 +249,30 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s-6) 0; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------------
+ * Overrides for the sheet this file supersedes.
+ *
+ * styles.css predates this design system and sets its own faces and
+ * colours. It is still loaded because the layout rules in it are doing
+ * real work, so the type and colour it sets are corrected here rather
+ * than by deleting rules it shares with the rest of the application.
+ * ------------------------------------------------------------------- */
+
+h1, h2, h3, h4, h5, h6,
+.viewhead h1, .briefing-q, .bento-title, .metric-value, .bento-stat {
+  font-family: var(--font-display) !important;
+}
+
+body, .lede, p, button, input, select, textarea, .nav-item {
+  font-family: var(--font-sans);
+}
+
+.mono, code, pre, .prov, .tiny, .dt th,
+.bento-eyebrow, .sec-h, .briefing-h, .bioplate-title, .qtool, .railgroup h2 {
+  font-family: var(--font-mono) !important;
+}
+
+/* The accent is one colour and it is the electric blue. Anything that
+   reaches for a link colour or a focus ring gets it. */
+a, .bento-go, .citelink, .cite { color: var(--accent); }

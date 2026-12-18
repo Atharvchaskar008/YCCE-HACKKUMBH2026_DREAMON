@@ -577,3 +577,31 @@ button.bento-card:hover .bento-go, a.bento-card:hover .bento-go { transform: tra
 
 /* A thin sparkline sits at the foot of a card without a frame around it. */
 .bento-spark { display: block; width: 100%; height: 34px; overflow: visible; }
+
+/* The hand-off diagram in the hero card. */
+.chain-wrap { margin: var(--s-4) 0 var(--s-2); }
+.chain { display: block; width: 100%; height: auto; max-width: 760px; }
+.chain text { font-family: var(--font-sans); }
+
+/* The theme toggle is a control, not a destination: it should be the
+   quietest interactive thing in the rail. */
+.railtheme, #theme-toggle-rail, #theme-toggle {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 5px var(--s-3);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.railtheme:hover, #theme-toggle-rail:hover, #theme-toggle:hover {
+  color: var(--ink); border-color: var(--line-strong); background: var(--subtle);
+  transform: none;
+}
+
+/* The rail is a list to scan, so it is set tighter than body copy. */
+.nav-item { padding-top: 7px; padding-bottom: 7px; }
+.nav-item .sub { line-height: 1.4; }
+.brandsub { font-size: 11px; line-height: 1.5; }
