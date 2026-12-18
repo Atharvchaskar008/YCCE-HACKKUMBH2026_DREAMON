@@ -17,7 +17,7 @@ Leave it running. Open [the interactive map](http://127.0.0.1:8766/features/crit
 
 1. Start with **Single bridge**. The selected cell is row 2, column 4. The two squares each contain nine suitable cells. One central cell joins them.
 2. Choose **Remove Selected Location** and **Compare Before and After**. Read the numbers below. Select the red cell and restore it. The original numbers should return.
-3. Choose **Continuous forest** and **Analyse Habitat**. Choose **Simulate Highway**. Drag from the top of column 5 to the bottom. Release. You should see two groups of 20. Restore one road cell to reconnect them.
+3. Choose **Continuous forest** and **Analyse Habitat**. Choose **Simulate Highway**. Drag from the top of column 5 to the bottom. Release. You should see two groups of 20. Click the middle red cell (row 3, column 5) and choose **Underpass · Blue** or **Overpass · Purple** in the popup. Click **Simulate Wildlife Crossing** to see a blue tunnel or purple bridge appear on the road. The two yellow cells are the approaches.
 4. **Reset Simulation** clears all changes. **Simulate Deforestation** clears suitable cells in a 3×3 brush around each selected position. A drag counts as one edit on release. Use Inspect to select without painting. Arrow keys move the cursor and Enter applies the active brush.
 5. Try **Alternative routes**. Remove the top crossing, then the bottom crossing. The second loss matters because the first eliminated the detour. **Fragmented forest** starts with four regions. **Survey gaps** shows hatched cells that remain unknown.
 
@@ -33,11 +33,25 @@ Leave it running. Open [the interactive map](http://127.0.0.1:8766/features/crit
 
 A small area change has a large effect on reachability. The 52.6316% measures the change in the **largest connected group**. Only one cell of physical habitat was removed.
 
+## What the crossing changes
+
+The intact forest has 45 suitable cells. The highway takes five, leaving 40. A crossing gives the two groups of 20 a route to each other. The largest connected region grows from 20 to 40, while the road still occupies five cells. **The area loss stays at 11.1111%.** The bridge marks a movement link. It adds no habitat area.
+
+For the judges, try saying “Each of these five sites connects the same two groups. We show the middle one first. Watch the largest connected group double when I open the passage. The road stays on the map. We would need a field assessment to choose between an underpass and a green bridge.”
+
+Click a road cell or press Enter on it in Inspect mode to check that exact site. Escape or a click outside closes the popup. The button below the map uses the first ranked site. A new crossing animates once unless reduced motion is enabled. Select the crossing and use **Remove Selected Location** to close the crossing while keeping the road. **Restore Selected Location** removes the road cell itself, returning the habitat count to 41. **Reset Simulation** returns to 45. The comparison map always shows the unedited source on the original side.
+
+The detector considers only simulated highway cells bordering at least two different current regions. A passage joins all its suitable side neighbours in both directions. For each candidate, treat each neighbouring region as one node. Joining k different regions replaces them with one, so the total drops by k − 1. Rank by this drop, then by the number of previously separated cell pairs reconnected (the same pair formula used for cuts below). All five demo sites reconnect 20 × 20 = 400 pairs. For ties, show the cell closest to the grid centre, then the earliest row and column. This ordering carries no engineering significance.
+
+An independent BFS on a temporary graph checks the first candidate before display. Applying the passage runs Tarjan again. The success message requires fewer regions than the same road with crossings closed and no remaining splits of original regions. If one cell cannot help, assess a wider corridor or a different alignment. Existing corridors without roads get protection advice.
+
 ## Data and API
 
 Pick one source. The five maps in [synthetic.json](../../data/critical_habitat/synthetic.json) are invented examples for teaching. They contain inputs only. The two DREAMON options call the existing habitat feature with the chosen seed and threshold and its other defaults. Its baseline and stressed charts contain synthetic Habitat Suitability Index (HSI) scores. A larger score means the model considers the cell more suitable. No survey is implied.
 
 A custom grid is a rectangular JSON array of numbers from 0 to 1. Use `null` for unknown. Paste `[[1,0.5,1],[1,null,1]]` to try it. In custom mode you may also supply an object with `grid` and `bounds` fields. Bounds are WGS84 outer edges in west, south, east, north order. The panel interpolates cell centres on a regular north-up grid. It rejects reversed or out-of-range bounds. Supply no coordinates if the map has no geographic reference. Area percentages assume equal cell areas, so wide latitude ranges need an equal-area preprocessing step.
+
+For a custom grid with valid WGS84 bounds, **Open in Google Maps** opens the selected cell centre in a new tab. Clicking the link shares those coordinates with Google. Use only public or approved locations. No map request is needed for analysis. The built-in synthetic examples have no real locations. The link follows [Google's Maps URL format](https://developers.google.com/maps/documentation/urls/get-started).
 
 The local server accepts this JSON at `POST /api/run`. The direct Python entry point is `features.critical_habitat.feature.run(payload)`.
 
@@ -52,7 +66,15 @@ The local server accepts this JSON at `POST /api/run`. The direct Python entry p
 
 Use **zero-based** removal indices in the API. The panel and rankings count from one. Choose `demo` (bridge, alternatives, continuous, fragmented or unknown), `habitat` (baseline or stressed) or `grid`. Omitting the source selects bridge. The threshold is inclusive, defaults to 0.5 and must be between 0.01 and 0.99. Grids must be nonempty and contain at most 40,000 cells. A grid with zero suitable cells is valid. Only known suitable locations can be blocked. Bad input raises ValueError and returns HTTP 400.
 
-Each edit sends the source and the whole removal list to the local server. The original grid stays unchanged. The workbench summary, evidence drawer and Q&A stay on their selected saved run. Read the panel's live metrics, evidence and export for an edited scenario. The server wraps each result in dreamon.result.v1 with a seed and input digest. CH-C1 records HSI. CH-C2 records region IDs, zero outside habitat and null for unknown. CH-T1 compares counts, CH-T2 ranks cuts, CH-T3 traces each surviving region to its original, CH-T4 describes inputs, CH-T5 lists original cuts and optional CH-T6 gives bounds. The export includes the full tables.
+Each edit sends the original source with zero-based coordinate lists. Use `removed` for ordinary losses, `highway` for road cells and `crossings` for the passable subset of the road. Omit the last field to close all passages. Older saved runs without road information are treated as ordinary removals. The demo payload with the crossing open is
+
+```json
+{"demo":"continuous","highway":[[0,4],[1,4],[2,4],[3,4],[4,4]],"crossings":[[2,4]],"overpasses":[[2,4]]}
+```
+
+The original grid stays unchanged. The workbench summary, evidence drawer and Q&A stay on their selected saved run. Use **Export current JSON** for the live evidence and complete tables. The server wraps each result in dreamon.result.v1 with a seed and input digest. CH-C1 records HSI. CH-C2 records region IDs, zero outside habitat and null for unknown. CH-T1 compares counts, CH-T2 ranks cuts, CH-T3 traces each surviving region to its original, CH-T4 describes inputs, CH-T5 lists original cuts and optional CH-T6 gives bounds. CH-T7 stores road and crossing positions, CH-T8 ranks current candidates and CH-T9 compares the same road with and without the active crossings. Tables use one-based locations.
+
+The optional `overpasses` list marks a subset of `crossings` as bridges. The rest are underpasses. Both types use the same connectivity model. CH-T7 retains the chosen structure for each site.
 
 ## From a forest to a graph
 
@@ -86,6 +108,8 @@ Python fits the existing server and result format. Java could implement the same
 | _graph | Link each eligible cell to earlier neighbours in both directions. |
 | _tarjan | Use an explicit stack and collections.defaultdict to find components, cut nodes and piece sizes without recursion. |
 | _pairs, _ranking | Compute pair loss, sort and preserve ties. |
+| _locations, _connect | Validate positions and add movement links on a copy of the graph. |
+| _candidates, _count_regions | Rank trial crossings and independently count regions by BFS. |
 | _loss, run, chart | Guard division, count descendants with Counter and assemble evidence, tables and grid charts. |
 | renderForm, read callback | Build shared controls and validate the selected input. |
 | decode, describe | Read saved charts and tables and explain cell status and optional coordinates. |
@@ -95,9 +119,11 @@ Python fits the existing server and result format. Java could implement the same
 | preview.main | Start the existing loopback handler with a temporary run store. |
 | bfs, brute, measure, benchmark | Use a deque as a queue, try every removal and compare measured median times. |
 
-The panel uses plain JavaScript, Canvas and DREAMON's shared controls, tables and CSS variables. No external service, new runtime package or build step is needed.
+The panel uses plain JavaScript, Canvas and DREAMON's shared controls and CSS variables. No external service, new runtime package or build step is needed.
 
 Let N be all grid positions, V suitable nodes, E undirected edges and A critical nodes. Reading the grid takes O(N). Each node enters and leaves the stack once and each edge is examined twice. Detection takes **O(V + E) time and space** with at most four neighbours per node. The original and edited scans change the constant factor. Sorting ranks adds O(A log A) time. Grid output uses O(N) space. Brute force takes O(V × (V + E)) time for the repeated searches.
+
+For H highway cells, inspecting their neighbours takes O(H). Ranking C candidates takes O(C log C). The independent trial uses one additional O(V + E) traversal. Tests also compare every candidate with a physical reopening on all 512 possible 3×3 road patterns.
 
 ## Verification and timings
 
@@ -109,7 +135,7 @@ python -m pytest tests -q
 python -m tests.critical_habitat.benchmark
 ```
 
-Windows, Python 3.13.12, pytest 8.4.2. The feature run passed **38 tests in 0.57 s**. The full suite passed **119 tests in 51.53 s**. One test enumerates all 512 binary 3×3 maps. It checks region sizes, the complete cut set and surviving piece sizes against actual removals and BFS. Other tests cover the two existing habitat scenarios, a 40,000-node corridor, nulls, invalid inputs, resets, ties and reproducibility. Chrome checks covered the standalone preview, workbench, bridge removal, restoration, comparison, keyboard deforestation, reset and a dragged highway.
+Windows, Python 3.13.12, pytest 8.4.2. The feature run passed **51 tests in 0.68 s**. The full suite passed **144 tests in 88.93 s**. One test enumerates all 512 binary 3×3 maps. It checks region sizes, the complete cut set and surviving piece sizes against actual removals and BFS. Other tests cover the two existing habitat scenarios, a 40,000-node corridor, nulls, invalid inputs, resets, ties and reproducibility. Chrome checks covered the standalone preview, workbench, bridge removal, restoration, comparison, keyboard deforestation, a dragged highway, crossing simulation, closure and reset.
 
 The benchmark builds a square with a vertical barrier and one gap. Both methods use the same graph and must return identical sets. These are median milliseconds over five calls per method, using time.perf_counter() differences multiplied by 1,000.
 

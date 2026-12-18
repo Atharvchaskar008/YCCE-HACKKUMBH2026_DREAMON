@@ -21,9 +21,11 @@
 .ch-panel .ch-key { gap:6px 14px; font-size:12px; margin-top:10px }
 .ch-panel .ch-key i { display:inline-block; width:13px; height:13px; border-radius:3px; margin-right:5px; vertical-align:-2px }
 .ch-panel .ch-callout { padding:10px 12px; border-left:4px solid #39b68a; background:var(--surface-0); font-size:13px; margin:10px 0 }
-.ch-panel details { border-top:1px solid var(--border); padding:10px 0; overflow:auto }
-.ch-panel summary { font-weight:600; cursor:pointer; font-size:13px; margin-bottom:5px }
-.ch-panel .ch-pick { font:inherit; color:var(--text-primary); text-decoration:underline; background:none; border:none; cursor:pointer }
+.ch-panel .ch-site:not(:popover-open) { display:none }
+.ch-panel .ch-site { position:fixed; inset:auto; margin:0; width:min(290px,calc(100vw - 16px)); padding:14px;
+  color:var(--text-primary); background:var(--surface-1); border:1px solid var(--border-strong);
+  border-radius:var(--r); box-shadow:0 5px 24px #0004; font-size:13px }
+.ch-panel .ch-site strong { display:block; margin-bottom:5px }
 .ch-panel .ch-error { color:var(--critical) }
 .ch-panel .ch-tip { min-height:20px; margin-top:7px; font-size:12px }
 .ch-panel .ch-help { font-size:12px; margin:6px 0; color:var(--text-secondary) }

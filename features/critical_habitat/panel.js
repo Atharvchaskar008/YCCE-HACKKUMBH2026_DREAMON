@@ -1,10 +1,10 @@
 /** Critical Habitat Detector. A live scenario stays separate from its saved run. */
 import { el, field, selectField, numberField, button } from "../../web/shared/ui.js";
-import { dataTable } from "../../web/shared/render.js";
 
 const colours = {
   connected: "#44b886", ordinary: "#145943", critical: "#ffd252",
-  removed: "#d94043", unsuitable: "#bbc3c8", unknown: "#e6ebef"
+  removed: "#d94043", unsuitable: "#bbc3c8", unknown: "#e6ebef",
+  underpass: "#1262cd", overpass: "#8136c8"
 };
 const splitColours = ["#008571", "#89cd64", "#317134", "#52bea2"];
 const label = (r, c) => `Row ${r + 1} · Column ${c + 1}`;
@@ -63,31 +63,50 @@ function decode(run) {
   const pieces = new Map(table(3).rows.map(row => [row[0], row]));
   const blocked = new Set();
   hsi.forEach((x, i) => { if (x >= threshold && !regions[i]) blocked.add(i); });
+  const highway = new Set(), crossings = new Set(), overpasses = new Set();
+  for (const [r, c, type] of table(7)?.rows ?? []) {
+    const i = id(r-1, c-1);
+    highway.add(i);
+    if (type !== "blocked") crossings.add(i);
+    if (type === "overpass") overpasses.add(i);
+  }
 
   function describe(i, before = false) {
     const [r, c] = position(i);
     const x = hsi[i];
     const critical = (before ? originalCuts : cuts).has(i);
     const removed = !before && blocked.has(i);
+    const crossing = !before && crossings.has(i) && (overpasses.has(i) ? "overpass" : "underpass");
     const kind = x === null ? "Unsurveyed" : x < threshold ? "Unsuitable" :
-      removed ? "Removed" : critical ? "Critical" : "Non-critical";
+      crossing ? "Wildlife " + crossing : removed ? "Removed" : critical ? "Critical" : "Non-critical";
     const piece = !before && pieces.get(regions[i]);
     const region = piece ? ` · Region ${piece[0]} (${piece[1]} cells)` : "";
-    let coordinates = "";
+    let coordinates = "", centre = null;
     if (bounds) {
       const [w, s, e, n] = bounds;
-      coordinates = ` · Lat ${(n - (r + .5) * (n - s) / rows).toFixed(6)}°` +
-        ` · Lon ${(w + (c + .5) * (e - w) / cols).toFixed(6)}°`;
+      const lat = (n - (r + .5) * (n - s) / rows).toFixed(6);
+      const lon = (w + (c + .5) * (e - w) / cols).toFixed(6);
+      centre = lat + "," + lon;
+      coordinates = ` · Lat ${lat}° · Lon ${lon}°`;
     }
-    return { kind, piece, critical, removed, coordinates,
+    return { kind, piece, critical, removed, crossing, coordinates, centre,
       text: `${label(r, c)} · ${kind} · HSI ${x ?? "unknown"}${region}${coordinates}` };
   }
   return { source, threshold, unknown, bounds, rows, cols, id, position, cuts, originalCuts,
-    pieces, blocked, hsi, regions, table, describe };
+    pieces, blocked, highway, crossings, overpasses, hsi, regions, table, describe };
+}
+
+function mapLink(centre) {
+  const link = el("a", "tiny", "Open in Google Maps ↗");
+  link.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(centre);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = "Opens Google Maps online with this cell’s centre coordinates";
+  return link;
 }
 
 // Rasterise only the visible window. Long narrow corridors stay scrollable.
-function mapView(parent, before, model, state, select, edit, tip) {
+function mapView(parent, before, model, state, select, edit, tip, showSite) {
   const { rows, cols, position, id, describe } = model;
   const figure = el("figure");
   const port = el("div", "ch-port");
@@ -103,7 +122,9 @@ function mapView(parent, before, model, state, select, edit, tip) {
   port.setAttribute("aria-label", caption.textContent + ". Arrow keys select a cell. Enter applies the tool on the current map.");
   if (!before && state.tool !== "inspect") canvas.style.touchAction = "none";
   const ctx = canvas.getContext("2d");
-  let size, offset, stroke, last;
+  let size, offset, stroke, last, frame;
+  const animatedSite = before ? null : state.newCrossing;
+  const start = performance.now();
 
   function draw() {
     if (!port.clientWidth) return;
@@ -124,7 +145,7 @@ function mapView(parent, before, model, state, select, edit, tip) {
     for (let r = Math.max(0, Math.floor(-y0 / size)); r < rows && r * size + y0 < h; r++) {
       for (let c = Math.max(0, Math.floor(-x0 / size)); c < cols && c * size + x0 < w; c++) {
         const i = id(r, c), x = x0 + c * size, y = y0 + r * size;
-        const { piece, critical, removed } = describe(i, before);
+        const { piece, critical, removed, crossing } = describe(i, before);
         const split = piece && piece[4] > 1;
         const unknown = model.hsi[i] === null;
         const lost = removed || stroke?.has(i);
@@ -148,7 +169,56 @@ function mapView(parent, before, model, state, select, edit, tip) {
           ctx.stroke();
           ctx.restore();
         }
-        if (size >= 16) {
+        if (crossing) {
+          // Keep a red road rim and distinguish structures by both colour and shape.
+          ctx.save();
+          ctx.translate(x + size/2, y + size/2);
+          ctx.scale(size, size);
+          if (i === animatedSite) {
+            const t = Math.min(1, (performance.now() - start) / 650);
+            if (t < 1) {
+              const progress = 1 - (1-t)**3;
+              ctx.strokeStyle = colours.critical;
+              ctx.globalAlpha = 1 - t;
+              ctx.lineWidth = .065;
+              ctx.beginPath();
+              ctx.arc(0, 0, .42 * progress, 0, 2*Math.PI);
+              ctx.stroke();
+              ctx.globalAlpha = progress;
+              ctx.translate(0, -.25 * (1-progress));
+              ctx.scale(progress, progress);
+              cancelAnimationFrame(frame);
+              frame = requestAnimationFrame(draw);
+            }
+          }
+          ctx.fillStyle = colours[crossing];
+          ctx.beginPath();
+          ctx.roundRect(-.44, -.44, .88, .88, .08);
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = .055;
+          ctx.beginPath();
+          if (crossing === "overpass") {
+            ctx.moveTo(-.34, -.15);
+            ctx.lineTo(.34, -.15);
+            ctx.moveTo(-.26, .20);
+            ctx.lineTo(-.26, -.15);
+            ctx.lineTo(.26, -.15);
+            ctx.lineTo(.26, .20);
+            ctx.moveTo(-.18, .20);
+            ctx.arc(0, .20, .18, Math.PI, 2*Math.PI);
+          } else {
+            ctx.moveTo(-.27, .22);
+            ctx.arc(0, .02, .27, Math.PI, 2*Math.PI);
+            ctx.lineTo(.27, .22);
+            for (const side of [-1, 1]) {
+              ctx.moveTo(side * .07, .04);
+              ctx.lineTo(side * .16, .22);
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        } else if (size >= 16) {
           ctx.fillStyle = marked && !lost ? "#503600" :
             [splitColours[1], splitColours[3]].includes(fill) ? "#103627" : "#fff";
           ctx.textAlign = "center";
@@ -222,7 +292,10 @@ function mapView(parent, before, model, state, select, edit, tip) {
     const change = stroke;
     stroke = last = null;
     draw();
-    if (change?.size) edit(new Set([...model.blocked, ...change]));
+    if (change?.size) {
+      const roads = state.tool === "road" ? new Set([...model.highway, ...change]) : model.highway;
+      edit(new Set([...model.blocked, ...change]), roads);
+    }
   }
   canvas.onpointerup = e => {
     if (!stroke || !e.isPrimary) return;
@@ -232,12 +305,25 @@ function mapView(parent, before, model, state, select, edit, tip) {
   };
   canvas.onpointercancel = () => { stroke = last = null; draw(); };
   canvas.onpointerleave = () => { tip.textContent = describe(state.selected).text; };
+  function inspectSite(i) {
+    if (before || state.busy || i === null || state.tool === "forest") return;
+    if (!model.highway.has(i) && !(state.tool === "inspect" && model.cuts.has(i))) return;
+    const [r, c] = position(i);
+    const box = canvas.getBoundingClientRect();
+    showSite(i, box.left + offset + (c + .5)*size - port.scrollLeft,
+      box.top + (r + .5)*size - port.scrollTop, size);
+  }
+  canvas.onclick = e => inspectSite(hit(e));
   port.onkeydown = e => {
     const [r, c] = position(state.selected);
     const move = {ArrowRight:[r,c+1], ArrowLeft:[r,c-1], ArrowUp:[r-1,c], ArrowDown:[r+1,c]}[e.key];
     if (move) {
       e.preventDefault();
       if (move[0] >= 0 && move[0] < rows && move[1] >= 0 && move[1] < cols) select(id(...move));
+    } else if (e.key === "Enter" && (state.tool === "inspect" || model.highway.has(state.selected))) {
+      e.preventDefault();
+      if (e.repeat) return;
+      inspectSite(state.selected);
     } else if (e.key === "Enter" && !before && state.tool !== "inspect" && !state.busy) {
       stroke = new Set();
       paint(state.selected);
@@ -247,7 +333,7 @@ function mapView(parent, before, model, state, select, edit, tip) {
   port.onscroll = draw;
   const observer = new ResizeObserver(() => { draw(); reveal(); });
   observer.observe(port);
-  return { reveal, port, destroy: () => observer.disconnect() };
+  return { reveal, port, destroy() { observer.disconnect(); cancelAnimationFrame(frame); } };
 }
 
 export function renderResult(host, result) {
@@ -277,13 +363,15 @@ export function renderResult(host, result) {
     maps.forEach(m => m.destroy());
     maps = [];
     root.replaceChildren();
-    const { source, rows, cols, threshold, unknown, table, describe, blocked, cuts, position } = model;
+    const { source, rows, cols, threshold, unknown, table, describe, blocked, cuts, position,
+      highway, crossings, overpasses } = model;
     const head = el("div", "row ch-head");
     const download = el("a", "tiny", "Export current JSON ↓");
     download.href = "/api/export/" + encodeURIComponent(current.run_id) + ".json";
     download.download = "";
+    const passageCount = crossings.size ? ` · ${crossings.size} crossing${crossings.size === 1 ? "" : "s"}` : "";
     head.append(el("span", "ch-tag", source), el("span", "tiny muted",
-      `${rows} × ${cols} · HSI ≥ ${threshold} · ${unknown} unknown · ${blocked.size} blocked`), download);
+      `${rows} × ${cols} · HSI ≥ ${threshold} · ${unknown} unknown · ${blocked.size - crossings.size} blocked${passageCount}`), download);
     const stats = el("div", "ch-stats");
     for (const [index, metric] of current.metrics.entries()) {
       const stat = el("div", "ch-stat", metric.label);
@@ -329,8 +417,11 @@ export function renderResult(host, result) {
     const info = el("div", "ch-inspect");
     info.setAttribute("aria-live", "polite");
     const key = el("div", "row ch-key");
-    for (const [kind, name] of Object.entries({connected:"Suitable", ordinary:"Non-critical",
-      critical:"Critical ◆", removed:"Removed ×", unsuitable:"Unsuitable", unknown:"Unsurveyed"})) {
+    const legend = {connected:"Suitable", ordinary:"Non-critical",
+      critical:"Critical ◆", removed:"Removed ×", unsuitable:"Unsuitable", unknown:"Unsurveyed"};
+    if (crossings.size > overpasses.size) legend.underpass = "Underpass";
+    if (overpasses.size) legend.overpass = "Overpass";
+    for (const [kind, name] of Object.entries(legend)) {
       const item = el("span", "", name);
       const swatch = el("i");
       swatch.style.background = kind === "unknown" ?
@@ -342,23 +433,37 @@ export function renderResult(host, result) {
     body.append(left, info);
     root.append(head, stats, actions, status, body);
 
-    async function edit(next) {
+    async function edit(next, roads = highway, passages = crossings, bridges = overpasses) {
       if (state.busy) return;
       state.busy = true;
       root.inert = true;
       status.textContent = "Recalculating connectivity…";
       try {
+        const cells = [...next].sort((a,b) => a-b);
+        const payload = { ...baseline,
+          removed: cells.filter(i => !roads.has(i)).map(position),
+          highway: cells.filter(i => roads.has(i)).map(position),
+          crossings: cells.filter(i => passages.has(i)).map(position),
+          overpasses: cells.filter(i => passages.has(i) && bridges.has(i)).map(position) };
         const response = await fetch("/api/run", {
           method:"POST", headers:{"Content-Type":"application/json"},
           body:JSON.stringify({ schema:"dreamon.request.v1", feature:"critical_habitat",
-            seed:result.seed, payload:{ ...baseline, removed:[...next].sort((a,b) => a-b).map(position) } })
+            seed:result.seed, payload })
         });
         const updated = await response.json();
         if (!response.ok) throw new Error(updated.message);
         model = decode(updated);
         current = updated;
+        const added = [...model.crossings].find(i => !crossings.has(i));
+        state.newCrossing = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : added;
         root.inert = false;
         render(true);
+        state.newCrossing = null;
+        if (added !== undefined) {
+          maps.at(-1).port.scrollIntoView({block:"nearest"});
+        } else if (roads.size > highway.size) {
+          requestAnimationFrame(() => root.querySelector(".ch-callout")?.scrollIntoView({block:"nearest"}));
+        }
       } catch (e) {
         status.className = "ch-error";
         status.textContent = "Edit failed. Previous map retained. " + e.message;
@@ -376,13 +481,18 @@ export function renderResult(host, result) {
       tip.textContent = cell.text;
       const explanation = cut ?
         `Removal splits region ${r[0]} into ${cut[3]} pieces (${cut[4]} cells). ${cut[5]} pairs of surviving cells lose contact.` :
+        cell.crossing ? "Passage only. Remove to close it or restore to reclaim the road cell as habitat." :
         cell.removed ? "This cell is blocked. Restore it to test whether its neighbours reconnect." :
         !r ? (model.hsi[i] === null ? "No survey value. Excluded from connectivity and loss." :
           "Below the suitability threshold. This cell cannot connect habitat.") :
         r[1] === 1 ? "The region would disappear entirely. No other cells would be separated." :
           "All other cells in this region stay connected after this single removal.";
-      const remove = button("Remove Selected Location", () => edit(new Set([...blocked, i])), true);
-      remove.disabled = !r;
+      const remove = button("Remove Selected Location", () => {
+        const remaining = new Set(crossings);
+        remaining.delete(i);
+        edit(new Set([...blocked, i]), highway, remaining);
+      }, true);
+      remove.disabled = !r && !cell.crossing;
       const restore = button("Restore Selected Location", () => {
         const next = new Set(blocked);
         next.delete(i);
@@ -390,61 +500,98 @@ export function renderResult(host, result) {
       });
       restore.disabled = !cell.removed;
       info.replaceChildren(el("span", "tiny muted", label(...position(i)) + cell.coordinates),
+        ...(cell.centre ? [mapLink(cell.centre)] : []),
         el("strong", "", cell.kind + (cut ? " · Rank " + cut[0] : "")),
         el("p", "", explanation), remove, restore);
       maps.forEach(m => m.reveal());
     }
 
     if (state.compare) maps.push(mapView(container, true, model, state, select, edit, tip));
-    maps.push(mapView(container, false, model, state, select, edit, tip));
+    maps.push(mapView(container, false, model, state, select, edit, tip, showSite));
     select(state.selected);
     if (focusMap) maps.at(-1).port.focus({preventScroll:true});
 
-    const split = table(3).rows.filter(row => row[4] > 1);
-    const finding = split.length ?
-      "Newly separated pieces · " + split.slice(0, 8).map(([id,n,parent]) =>
-        `R${id} (${n} cells, from R${parent})`).join(" · ") + (split.length > 8 ? " …" : "") :
-      blocked.size ? "No original region has split into multiple surviving pieces." :
-      cuts.size ? (state.show ? "Yellow diamonds mark single points of failure. " : "Critical markers hidden. ") +
-        "Rank measures how many surviving cell pairs lose contact." :
-      !model.pieces.size ? "No accessible habitat remains. Percentage losses require a nonzero baseline." :
-      "No single cell can split a region. Test a wider obstruction with the highway tool.";
-    root.append(el("div", "ch-callout", finding));
     if (host.closest("#result-host")) root.prepend(el("p", "ch-help",
       "Live scenario below. The workbench summary and Q&A refer to the originally selected run."));
-    const detail = (title, open = false) => {
-      const d = el("details");
-      d.open = open;
-      d.append(el("summary", "", title));
-      root.append(d);
-      return d;
+    const candidates = table(8)?.rows ?? [];
+    const [without, now, splits] = table(9)?.rows[0] ?? [];
+    const section = el("section", "ch-callout");
+    section.setAttribute("aria-live", "polite");
+    section.append(el("strong", "", "Recommended Wildlife Crossings"));
+    const popup = el("div", "ch-site");
+    popup.setAttribute("popover", "auto");
+    popup.setAttribute("role", "dialog");
+    root.append(popup);
+
+    let popupSite;
+    const controls = el("div", "row");
+    const type = selectField(controls, "crossing_type", "Crossing type", [
+      ["underpass", "Underpass · Blue"], ["overpass", "Overpass · Purple"]
+    ], "underpass");
+    const action = button("Simulate Wildlife Crossing", () => {
+      const site = popup.contains(action) ? popupSite : model.id(candidates[0][1]-1, candidates[0][2]-1);
+      popup.hidePopover?.();
+      state.selected = site;
+      state.tool = "inspect";
+      const bridges = new Set(overpasses);
+      if (type.value === "overpass") bridges.add(site);
+      edit(blocked, highway, new Set([...crossings, site]), bridges);
+    }, true);
+    controls.append(action);
+    popup.onbeforetoggle = e => {
+      if (e.newState === "closed" && popup.contains(controls)) section.append(controls);
     };
-    const ranking = detail("Critical locations · " + cuts.size, true);
-    if (cuts.size) {
-      const top = table(2).rows.slice(0, 10);
-      const t = dataTable(ranking, { ...table(2), label:"Top 10 by separated pairs · Equal scores share a rank",
-        rows:top });
-      [...t.tBodies[0].rows].forEach((tr, index) => {
-        const [,r,c] = top[index];
-        const pick = button("Locate", () => {
-          select(model.id(r-1,c-1));
-          maps.at(-1).port.focus();
-        });
-        pick.className = "ch-pick";
-        pick.setAttribute("aria-label", "Locate " + label(r-1,c-1));
-        tr.insertCell().append(pick);
-      });
-      t.tHead.rows[0].append(el("th", "", "Map"));
-    } else ranking.append(el("p", "ch-help", "No articulation points in this scenario."));
-    const comparison = detail("Before and after · Region sizes");
-    dataTable(comparison, table(1));
-    dataTable(comparison, {...table(3), rows:table(3).rows.slice(0,100),
-      note:"First 100 regions shown. The JSON export contains all results."});
-    const evidence = detail("Methods, evidence and limits");
-    evidence.append(el("p", "tiny", current.headline));
-    for (const c of current.citations) evidence.append(el("p", "tiny",
-      `${c.id} · ${c.label} · ${c.value}. ${c.detail}`));
-    for (const text of [...current.assumptions, ...current.limitations]) evidence.append(el("p", "tiny", text));
+    function showSite(i, x, y, size) {
+      if (!popup.showPopover) return;
+      popup.hidePopover();
+      popupSite = i;
+      const location = label(...position(i));
+      popup.setAttribute("aria-label", location);
+      popup.replaceChildren(el("strong", "", location));
+      if (model.bounds) popup.append(mapLink(describe(i).centre));
+      const candidate = candidates.find(([,r,c]) => model.id(r-1,c-1) === i);
+      if (candidate) {
+        popup.append(el("div", "", "You can simulate a wildlife underpass or green bridge here."),
+          el("div", "ch-help", `Connected regions ${candidate[3]} → ${candidate[4]} · Field assessment required.`),
+          controls);
+      } else {
+        const message = crossings.has(i) ? "This road cell already has a simulated wildlife crossing." :
+          cuts.has(i) ? "Protect this corridor. Blocking it would split the habitat." :
+          "A crossing here alone would not reconnect separate regions.";
+        popup.append(el("div", "", message));
+      }
+      popup.showPopover();
+      const gap = size/2 + 8;
+      const left = x + gap + popup.offsetWidth < innerWidth - 8 ? x + gap : x - gap - popup.offsetWidth;
+      popup.style.left = Math.max(8, left) + "px";
+      popup.style.top = Math.max(8, Math.min(y - popup.offsetHeight/2, innerHeight - popup.offsetHeight - 8)) + "px";
+      // Keep the opening Enter keystroke separate from button activation.
+      popup.tabIndex = -1;
+      popup.focus({preventScroll:true});
+    }
+    if (candidates.length) {
+      const [, row, col, before, after, pairs] = candidates[0];
+      const ties = candidates.filter(site => site[0] === 1).length;
+      section.append(
+        el("div", "", `Row ${row} · Column ${col}  —  Connected regions ${before} → ${after}`),
+        el("div", "", "Assess an underpass or green bridge here to reconnect separated habitat."),
+        el("div", "ch-help", (ties > 1 ? `${ties} equally effective sites. ` : "") +
+          `${pairs} cell pairs regain a route. Field assessment required.`),
+        controls);
+    } else if (crossings.size && without > now && splits === 0) {
+      section.append(el("div", "", "Wildlife connectivity restored."),
+        el("div", "ch-help", `Connected regions ${without} → ${now}. The road still occupies the same area.`));
+    } else if (highway.size && splits > 0) {
+      section.append(el("div", "", "No single road cell reconnects the remaining fragments. Assess a wider corridor or reroute the highway."));
+    } else if (cuts.size) {
+      const [, row, col] = table(2).rows[0];
+      section.append(el("div", "", `Protect the existing corridor at row ${row}, column ${col}. Avoid clearing this passage.`));
+    } else if (model.pieces.size > 1) {
+      section.append(el("div", "", "Assess habitat restoration between the separated regions."));
+    } else {
+      return;
+    }
+    root.append(section);
   }
   render();
 }
