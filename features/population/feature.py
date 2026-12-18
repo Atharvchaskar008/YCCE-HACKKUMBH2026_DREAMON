@@ -15,6 +15,8 @@ He(t) = He(0) * (1 - 1/(2*Ne))^t.
 """
 from shared.decision import citation as _threshold_citation, summarise, verdict
 from shared.eligibility import Criteria
+from shared.sensitivity import (summarise as _sens_summary, sweep,
+                                table as _sens_table, tornado_chart)
 import math
 import statistics
 
@@ -547,9 +549,57 @@ def run(payload: dict) -> dict:
     verdicts += baseline
     verdict_line = summarise(verdicts[:4])
 
+    # ---- optional sensitivity sweep
+    #
+    # Off by default and deliberately so: a sweep is eleven runs and must
+    # never happen by accident. Replicates are capped inside it, because the
+    # cost is multiplied by every parameter - and the cap is reported, since a
+    # quietly reduced replicate count would make every swing look steadier
+    # than it is.
+    sens = None
+    if payload.get("sensitivity"):
+        SWEEP_REPLICATES = min(cfg["replicates"], 6)
+        base = {k: cfg[k] for k in ("founders", "generations", "loci",
+                                    "carrying_capacity", "growth_rate")}
+        base["replicates"] = SWEEP_REPLICATES
+        base["seed"] = cfg["seed"]
+
+        def _run(pay):
+            return run({**pay, "sensitivity": False})
+
+        def _get(result, key):
+            return next((m["value"] for m in result["metrics"] if m["id"] == key),
+                        "unknown")
+
+        sens = sweep(
+            _run, base,
+            params={
+                "carrying_capacity": (max(4, int(cfg["carrying_capacity"] * 0.5)),
+                                      int(cfg["carrying_capacity"] * 1.5)),
+                "founders": (max(2, cfg["founders"] // 2), cfg["founders"] * 2),
+                "growth_rate": (max(1.05, cfg["growth_rate"] * 0.7),
+                                cfg["growth_rate"] * 1.3),
+                "generations": (max(10, cfg["generations"] // 2),
+                                cfg["generations"] * 2),
+            },
+            outputs={"PO-M6": "Extinction risk - Arm C (%)",
+                     "PO-M3": "He retained - Arm C",
+                     "PO-M8": "Inbreeding F - Arm C"},
+            extract=_get,
+        )
+        sens["replicates_used"] = SWEEP_REPLICATES
+        sens["replicates_requested"] = cfg["replicates"]
+
     # Surfaced as a table as well as a key, because tables already render in
     # the existing interface and a new envelope key does not. The data is the
     # same list either way.
+    if sens:
+        tables = list(tables) + [_sens_table(
+            sens, "PO-T10", "Sensitivity - how far each input moves the answer")]
+        charts = list(charts) + [tornado_chart(
+            sens["ranking"], "PO-C9",
+            "Which input moves the answer most")]
+
     tables = list(tables) + [{
         "id": "PO-T9", "label": "Verdict against published criteria",
         "columns": ["criterion", "arm", "measured", "required", "verdict", "source"],
@@ -562,6 +612,7 @@ def run(payload: dict) -> dict:
         "eligibility": audit.report(),
         "verdicts": verdicts,
         "verdict_summary": verdict_line,
+        "sensitivity": sens,
         "title": "Population genetic-rescue optimizer - four arms",
         "headline": headline,
         "metrics": metrics, "tables": tables, "charts": charts,

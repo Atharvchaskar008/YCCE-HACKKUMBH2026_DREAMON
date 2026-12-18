@@ -13,6 +13,7 @@ Honesty rules enforced here:
   * the pipeline takes food- and space-limited K from the habitat handoff.
 """
 from shared.eligibility import landscape_criteria, record_landscape
+from shared.sensitivity import sweep, table as _sens_table, tornado_chart
 import math
 import random
 
@@ -499,14 +500,49 @@ def run(payload: dict) -> dict:
                                 [f"+{cfg['warming_c']:g} C", a["suitable_km2"]]]}]},
     ]
 
+    # ---- optional sensitivity sweep, off by default
+    sens = None
+    if payload.get("sensitivity"):
+        base = {"seed": cfg["seed"], "warming_c": cfg["warming_c"],
+                "precip_change_pct": cfg["precip_change_pct"],
+                "suitable_threshold": cfg["suitable_threshold"]}
+
+        def _run(pay):
+            return run({**pay, "sensitivity": False})
+
+        def _get(result, key):
+            return next((m["value"] for m in result["metrics"] if m["id"] == key),
+                        "unknown")
+
+        sens = sweep(
+            _run, base,
+            params={
+                "warming_c": (max(0.0, cfg["warming_c"] - 1.5), cfg["warming_c"] + 1.5),
+                "precip_change_pct": (cfg["precip_change_pct"] - 15,
+                                      cfg["precip_change_pct"] + 15),
+                "suitable_threshold": (max(0.05, cfg["suitable_threshold"] - 0.1),
+                                       min(0.95, cfg["suitable_threshold"] + 0.1)),
+            },
+            outputs={"HA-M2": "Suitable habitat after warming (km2)",
+                     "HA-M3": "Change in suitable habitat (km2)",
+                     "HA-M9": "Effective K after warming"},
+            extract=_get,
+        )
+
     return {
         "eligibility": audit.report(),
         "title": ("Food Chain & Carbon" if payload.get("focus") == "food"
                   else f"Habitat scenario - baseline vs +{cfg['warming_c']:g} C"),
         "headline": headline + " " + food["headline"],
         "metrics": metrics + food["metrics"],
-        "tables": tables + food["tables"],
-        "charts": charts,
+        "tables": (tables + food["tables"]
+                   + ([_sens_table(sens, "HA-T8",
+                                   "Sensitivity - how far each input moves the answer")]
+                      if sens else [])),
+        "charts": (charts + ([tornado_chart(sens["ranking"], "HA-C9",
+                                            "Which input moves the answer most")]
+                             if sens else [])),
+        "sensitivity": sens,
         "citations": cites + food["citations"] + audit.citations(),
         "assumptions": [
             "Warming is applied uniformly to every cell; no downscaling, no microclimate.",

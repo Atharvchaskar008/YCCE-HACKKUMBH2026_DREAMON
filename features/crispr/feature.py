@@ -13,6 +13,7 @@ trained lookup tables and must not be quoted as Doench Rule Set 2 or CFD proper.
 """
 from shared.decision import citation as _threshold_citation, summarise, verdict
 from shared.eligibility import Criteria
+from shared.sensitivity import sweep, table as _sens_table, tornado_chart
 import json
 import re
 import time
@@ -515,6 +516,57 @@ def run(payload: dict) -> dict:
         verdict_line += (f" No candidate was rejected: all {len(report)} guides "
                          f"evaluated cleared the off-target audit.")
 
+    # ---- optional sensitivity sweep, off by default
+    #
+    # The two parameters swept are OUR choices, not properties of the biology:
+    # how many mismatches we look for, and where we put the specificity floor.
+    # Showing how much the answer depends on them is the honest thing to do,
+    # because a judge is entitled to ask whether the safety verdict is a fact
+    # about the guides or an artefact of where we drew the line.
+    sens = None
+    if payload.get("sensitivity"):
+        base = {"seed": payload.get("seed"),
+                "max_mismatches": max_mm,
+                "specificity_floor": safe_floor}
+        if payload.get("genome_fasta"):
+            base["genome_fasta"] = payload["genome_fasta"]
+
+        def _run(pay):
+            return run({**pay, "sensitivity": False})
+
+        def _get(result, key):
+            return next((m["value"] for m in result["metrics"] if m["id"] == key),
+                        "unknown")
+
+        # The seed index is lossless only up to blocks-1 mismatches, by the
+        # pigeonhole argument it rests on. Sweeping past that bound would make
+        # the module refuse, and raising seed_blocks to get around it would
+        # change the method mid-sweep and compare two different algorithms.
+        # The range is capped instead, and the cap is reported - a quietly
+        # narrowed range would understate how much this choice matters.
+        mm_high = min(blocks - 1, max_mm + 2)
+
+        sens = sweep(
+            _run, base,
+            params={"max_mismatches": (max(1, max_mm - 2), mm_high),
+                    "specificity_floor": (max(0.05, safe_floor - 0.25),
+                                          min(0.99, safe_floor + 0.25))},
+            outputs={"CR-M3": "High-risk guides flagged",
+                     "CR-M4": "Multiplex set size",
+                     "CR-M6": "Aggregate specificity"},
+            extract=_get,
+        )
+        sens["range_cap"] = (
+            f"max_mismatches was swept only to {mm_high}, not {max_mm + 2}: the "
+            f"seed index with {blocks} blocks is lossless to {blocks - 1} "
+            f"mismatches, and sweeping past that would compare two different "
+            f"search methods rather than two parameter values."
+            if mm_high < max_mm + 2 else "")
+        tables = list(tables) + [_sens_table(
+            sens, "CR-T6", "Sensitivity - how far each choice moves the answer")]
+        charts = list(charts) + [tornado_chart(
+            sens["ranking"], "CR-C7", "Which choice moves the answer most")]
+
     tables = list(tables) + [{
         "id": "CR-T5", "label": "Verdict against guide-design criteria",
         "columns": ["criterion", "applies to", "measured", "required",
@@ -528,6 +580,7 @@ def run(payload: dict) -> dict:
         "eligibility": audit.report(),
         "verdicts": verdicts,
         "verdict_summary": verdict_line,
+        "sensitivity": sens,
         "title": "Multiplex CRISPR safety designer",
         "headline": headline,
         "metrics": metrics, "tables": tables, "charts": charts, "citations": ([_threshold_citation(k, f"CR-D{i}") for i, k in enumerate(("guide_min_mismatch", "guide_specificity"), start=1)] + cites) + audit.citations(),
