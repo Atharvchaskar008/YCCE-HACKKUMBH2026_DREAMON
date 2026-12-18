@@ -33,6 +33,33 @@ What you may never change without the repository owner agreeing first:
 **You may** add new files, add new metrics/citations/tables to an existing
 result, add new payload parameters **with safe defaults**, and add tests.
 
+### Two things that are completely off limits
+
+**1. The interface.** Do not touch anything under `web/`, not one line, not even
+to display something you added. Three people are working there on their own
+branches and the owner has asked for it to be left alone. If your work produces
+a figure that belongs on screen, **put it in the result envelope and say so in
+your pull request** — somebody in the UI lane will surface it. A backend change
+that is invisible today is still correct; a backend change that silently
+repaints the dashboard is not.
+
+**2. How the project is tested.** Run the suite exactly as it runs today:
+
+```bash
+python -m pytest -q tests/
+```
+
+Do not add a CI workflow, a `pytest.ini`, a `conftest.py`, a coverage tool, a
+test runner, markers, fixtures in a shared file, or a reorganisation of
+`tests/`. Do not rename or move an existing test file. **Add new test files
+beside the existing ones and leave everything else where it is.** The owner is
+running this suite by hand many times a day before a judged demonstration, and
+a changed invocation or a new config file that alters collection is exactly the
+kind of surprise that costs an hour at the wrong moment.
+
+If a test you did not write starts failing, **that is a signal about your
+change** — report it, do not skip it, mark it, or delete it.
+
 ### Rule 2 — A new payload parameter must default to today's behaviour
 
 ```python
@@ -199,6 +226,14 @@ HARD RULES, in order of importance:
    delete a failing test.
 6. Do not name any AI vendor or assistant anywhere in the repository; a
    pre-commit hook rejects the commit.
+7. Do not touch anything under web/ - not one line. If your work produces a
+   figure that belongs on screen, put it in the result envelope and say so in
+   the pull request; somebody else will surface it.
+8. Do not change how the project is tested. Run `python -m pytest -q tests/`
+   exactly as it runs today. Do not add a CI workflow, pytest.ini, conftest.py,
+   coverage tooling, markers, or any reorganisation of tests/. Add new test
+   files beside the existing ones. If a test you did not write starts failing,
+   report it - never skip, mark or delete it.
 
 Work on the branch named in the task. Commit in plain natural language
 describing what changed and why. Open a pull request against main using the
