@@ -7,9 +7,134 @@ A species reduced to **12 surviving individuals** faces two simultaneous collaps
 
 **DREAMON** connects real comparative genomics, genome-wide CRISPR off-target safety auditing, four-arm diploid population genetics simulation, and climate-stressed spatial habitat & connectivity modeling inside a deterministic, locally runnable workbench. All core scientific calculations run dynamically on supplied inputs with zero hardcoded answers and zero language-model arithmetic.
 
-[Quick start](#quick-start) · [What the platform covers](#what-the-platform-covers) · [Walk through the demo](#walk-through-the-demo) · [Verified reference results](#verified-reference-results) · [Architecture](#architecture) · [Testing & benchmarking](#testing--benchmarking) · [Privacy & operational safety](#privacy--operational-safety) · [Limitations](#limitations) · [Team contributions](#team-contributions)
+[**In plain English**](#in-plain-english-start-here) · [**Is the data real?**](#is-the-data-real) · [Quick start](#quick-start) · [What the platform covers](#what-the-platform-covers) · [Walk through the demo](#walk-through-the-demo) · [Verified reference results](#verified-reference-results) · [Architecture](#architecture) · [Testing & benchmarking](#testing--benchmarking) · [Privacy & operational safety](#privacy--operational-safety) · [Limitations](#limitations) · [Team contributions](#team-contributions)
 
-> **Research & decision-support prototype.** Cached genomic fixtures use deterministic synthetic sequences with planted ground truth, and default habitat grids use seeded synthetic terrain. Real-world conservation, clinical, or field interventions require surveyed ecological data, specialist review, and wet-lab validation.
+---
+
+## In plain English (start here)
+
+**DREAMON is a virtual laboratory for saving endangered species.** It reads real DNA and real
+map data, and tells a conservation team which small population is about to die out, what is
+genetically wrong with it, and which rescue plan actually works.
+
+If you have no biology background, read [`docs/MENTOR_BRIEF.md`](docs/MENTOR_BRIEF.md) - the
+whole project explained in ordinary words, with no jargon.
+
+### The problem, without jargon
+
+When a species drops to a few dozen animals, two clocks start ticking at once.
+
+1. **The genetic clock.** A tiny population is forced to breed with close relatives. Harmful
+   traits that were rare start doubling up, and the young get weaker each generation. In plain
+   words: *the family tree folds in on itself.*
+2. **The habitat clock.** The forest is getting hotter and drier and is being cut into
+   disconnected islands by roads and farms. A genetically healthy animal still cannot survive
+   where there is nowhere left to live.
+
+**These two clocks interact, and almost no tool looks at both.** Geneticists model the DNA,
+ecologists model the map, and the animal experiences both at once. DREAMON joins them into one
+chain of evidence: read the DNA, find what is broken, check whether a proposed repair is safe,
+work out where the animals could still live under a warmer climate, then simulate which rescue
+plan leaves the most survivors in 100 years. One click runs the whole chain.
+
+### What you see on screen
+
+Every result is served in three layers, so a non-expert and a reviewer can both use it:
+
+| Layer | What it shows |
+|---|---|
+| **What this means** | Plain English: what the lab does, why it matters, how to read the result, and a briefing about this specific run |
+| **The figures** | Charts and measurements, each with a traceable ID such as `GN-M1` |
+| **Evidence** | For every single number: the formula that produced it, the input it came from, and what the software is *not* claiming |
+
+The third layer is the point. **You can click any number and see where it came from.**
+
+### The plain-English layer never invents a number
+
+The dashboard can rewrite any result into conversational English using Gemini, but the model is
+not trusted with arithmetic:
+
+- It only ever receives figures that the Python engines have **already computed**, plus the
+  explicit list of numbers it is permitted to write.
+- Its reply is then **checked against those figures**. If it contains a single number that is
+  not in the computed result, the reply is discarded and retried; if it fails again, a briefing
+  written offline from the same figures is served instead.
+- **With no API key and no network, every laboratory still explains itself.** The offline
+  briefing is the default path, not a degraded one.
+
+So the narration layer can change the words. It cannot change the science, and it cannot add a
+measurement. Raw DNA sequences are never transmitted to any external service.
+
+---
+
+## Is the data real?
+
+**Yes, and it is checkable.** Real datasets live in [`real_data/`](real_data/); synthetic
+test fixtures live separately in `data/`. The two are never mixed.
+
+### Real DNA - Ensembl
+
+The gene is **TRPV3**, which is involved in how a mammal senses heat - directly relevant to a
+species facing a warming climate.
+
+| Animal | Role | Ensembl gene | Verification |
+|---|---|---|---|
+| **Amur tiger** (*Panthera tigris*) | Endangered - the target | `ENSPTIG00000019488` | protein matches `ENSPTIP00000022856.1` (784 aa) |
+| **African lion** (*Panthera leo*) | Vulnerable - close relative | `ENSPLOG00000009747` | protein matches `ENSPLOP00000013622.1` (791 aa) |
+| **Domestic cat** (*Felis catus*) | Healthy reference + 34,454 bp locus | `ENSFCTG00005025000` | protein matches `ENSFCTP00005050538.1` (791 aa) |
+
+> **How we prove it is real.** DNA codes for protein. We translated our assembled coding
+> sequence and compared it against the protein Ensembl publishes *separately*. **All three
+> matched 100%, zero mismatches.** A single fabricated or mis-assembled letter would have broken
+> that check. Full provenance, coordinates and checksums: [`real_data/inputdata.md`](real_data/inputdata.md).
+
+### Real landscape - GBIF, Copernicus, ERA5
+
+A **192-cell grid over the Central India tiger landscape** (Satpura, Melghat, Pench, Kanha,
+Tadoba - the forests around Nagpur), at 0.3 degrees (~30 km) spacing:
+
+- **2,117** real *Panthera tigris* occurrence records from **GBIF**
+- Real elevation from the **Copernicus DEM**: 180 m to 1,098 m
+- Real **ERA5 2023** daily climate: annual mean 21.24 to 27.55 °C, rainfall 791 to 2,045 mm
+
+### What is synthetic, and why that is correct too
+
+`data/` holds synthetic sequences with **deliberately planted errors** - 12 protein-changing
+mutations and 11 off-target CRISPR sites. They are not a shortcut; they are the test rig.
+
+- **12 / 12** planted protein-changing mutations recovered
+- **11 / 11** planted off-target sites found, at the exact coordinates
+
+**Accuracy cannot be measured on real data, because on real data nobody knows the right
+answer.** The synthetic set proves the engine is correct; the real set proves it works on the
+real world. Each result states which kind of input it actually ran on - the modules do not
+assume.
+
+### Measured on the real data
+
+`python real_data/run_real_tests.py` - **9.63 s** total. Full report:
+[`real_data/outputdata.md`](real_data/outputdata.md).
+
+| Comparison | DNA identity | Differences |
+|---|---:|---:|
+| Tiger vs **lion** (close relative) | **98.386 %** | 38 |
+| Tiger vs **domestic cat** (distant relative) | **97.834 %** | 51 |
+
+The tiger came out **more similar to the lion than to the house cat** - biologically correct,
+and nothing in the code knows what a lion is. It recovered the relationship from the letters
+alone.
+
+On the real 34,454 bp cat locus: **5,595** candidate cut sites located, 8 guides evaluated
+(best on-target 0.978), a 4-guide non-clashing set selected, near-match scan in **5.9 ms**.
+
+---
+
+> **Research & decision-support prototype.** Real Ensembl sequences and the real Central India
+> grid live in [`real_data/`](real_data/); the cached fixtures in `data/` are deterministic
+> synthetic sequences with planted ground truth, used to measure accuracy, and default habitat
+> grids use seeded synthetic terrain. Each run reports which kind of input it used. Real-world
+> conservation, clinical, or field interventions require surveyed ecological data, specialist
+> review, and wet-lab validation.
 
 ---
 
