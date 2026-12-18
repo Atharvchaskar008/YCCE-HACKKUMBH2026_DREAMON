@@ -29,6 +29,8 @@ def _prefix(stage, items, key="id"):
 
 
 def run(payload: dict) -> dict:
+    # Stages own their declarations. Keep the same namespaces as their citations.
+    eligibility = {"included": [], "excluded": [], "declared_before_run": True}
     seed = int(payload.get("seed", 20260101))
     dt = float(payload.get("delta_t", 2.5) or 2.5)
     gens = int(payload.get("generations", 50) or 50)
@@ -105,6 +107,10 @@ def run(payload: dict) -> dict:
     # ---------------- assemble one auditable view
     for stage in STAGES:
         cites.extend(_prefix(stage, results[stage]["citations"]))
+        report = results[stage]["eligibility"]
+        eligibility["declared_before_run"] &= report["declared_before_run"]
+        for group in ("included", "excluded"):
+            eligibility[group].extend(_prefix(stage, report[group]))
         charts.extend(_prefix(stage, results[stage]["charts"]))
         tables.extend(_prefix(stage, results[stage]["tables"]))
 
@@ -185,6 +191,7 @@ def run(payload: dict) -> dict:
                   "previous stage's handoff block; no value is typed in between stages."})
 
     return {
+        "eligibility": eligibility,
         "title": f"Coupled rescue workbench - genomics to population at +{dt:g} C",
         "headline": verdict,
         "metrics": metrics, "tables": tables, "charts": charts, "citations": cites,

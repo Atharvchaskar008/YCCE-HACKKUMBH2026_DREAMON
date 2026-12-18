@@ -1,4 +1,5 @@
 """Structural connectivity under DREAMON's four-neighbour habitat model."""
+from shared.eligibility import landscape_criteria, record_landscape
 import json
 from collections import Counter, defaultdict, deque
 from itertools import combinations
@@ -217,6 +218,10 @@ def _candidates(graph, blocked, roads, labels, sizes, rows, cols):
 
 
 def run(payload: dict) -> dict:
+    audit = landscape_criteria()
+    audit.exclude("CH-blocked", "Remove blocked habitat cells from the current graph.",
+                  "A barrier can disrupt movement even in otherwise suitable habitat.", "cells")
+
     if not isinstance(payload, dict) or type(payload.get("seed", 0)) is not int:
         raise ValueError("Expected an object with an optional integer seed.")
     if payload.keys() - {"seed", "grid", "demo", "habitat", "suitable_threshold", "bounds",
@@ -249,6 +254,8 @@ def run(payload: dict) -> dict:
     candidates = _candidates(linked, blocked, highway - crossings, labels, sizes, rows, cols)
     without = _count_regions(graph, blocked) if crossings else len(sizes)
     unknown = sum(x is None for line in grid for x in line)
+    record_landscape(audit, rows * cols, unknown, len(graph))
+    audit.record("CH-blocked", removed=len(blocked))
     comparisons = [
         ("Suitable habitat", len(original), len(labels), "cells"),
         ("Critical locations", len(old_cuts), len(cuts), "cells"),
@@ -320,6 +327,7 @@ def run(payload: dict) -> dict:
     if crossings:
         headline += f" Simulated crossings: {len(crossings)}."
     return {
+        "eligibility": audit.report(),
         "title": "Critical Habitat Detector", "headline": headline, "metrics": metrics,
         "tables": tables,
         "charts": [chart("CH-C1", "Original suitability", lambda r, c: grid[r][c]),
@@ -345,7 +353,7 @@ def run(payload: dict) -> dict:
              "value": f"{len(crossings)} crossings, {without} → {len(sizes)} regions",
              "detail": "CH-T8 ranks by regions merged, then surviving pairs reconnected. "
                        "BFS checks the first candidate. CH-T9 compares the same road with crossings closed."},
-        ],
+        ] + audit.citations(),
         "assumptions": ["Equal-area cells. Movement can cross a shared side in either direction.",
                         "Unknown cells remain unsurveyed and cannot connect regions in this model.",
                         "Removed cells and roads exclude habitat. A crossing links neighbours of a road cell "

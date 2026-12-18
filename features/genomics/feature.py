@@ -7,6 +7,7 @@ neutral drift, emitting candidate rescue loci with healthy donor alleles.
 
 Real computation on whatever sequence is supplied. Nothing is looked up.
 """
+from shared.eligibility import Criteria
 import json
 import time
 from pathlib import Path
@@ -120,6 +121,18 @@ def _load(payload, key, cached_name):
 
 
 def run(payload: dict) -> dict:
+    audit = Criteria()
+    audit.include("GN-length", f"Require aligned inputs of 60 to {MAX_NT} nucleotides each.",
+                  "Short records have limited anchor support and large matrices exceed the locus budget.")
+    audit.include("GN-alphabet", "Accept A, C, G, T, U, N and gaps in FASTA records.",
+                  "The parser normalises U and gaps and cannot represent other ambiguity codes.")
+    audit.include("GN-anchor", "Require a shared seed at the configured k-mer length.",
+                  "The comparison needs a shared anchor to establish correspondence.")
+    audit.exclude("GN-extra", "Use only the first record from each file.",
+                  "The comparison is defined for one pair of loci.", "records")
+    audit.exclude("GN-syn", "Count synonymous changes separately from amino acid changes.",
+                  "A synonymous substitution preserves the encoded amino acid.", "codons")
+
     k = int(payload.get("kmer", 12) or 12)
     band = int(payload.get("band", 64) or 64)
     window = int(payload.get("window", 90) or 90)
@@ -450,13 +463,20 @@ def run(payload: dict) -> dict:
             "planted ground truth, so correctness is shown by the cached audit run instead"),
     }]
 
+    # Validation errors still raise before a successful result can be returned.
+    audit.record("GN-length", passed=2)
+    audit.record("GN-alphabet", passed=s_n + t_n)
+    audit.record("GN-anchor", passed=1)
+    audit.record("GN-extra", removed=s_n + t_n - 2)
+    audit.record("GN-syn", removed=len(syn))
     return {
+        "eligibility": audit.report(),
         "title": "Comparative genomics - ortholog diff",
         "headline": (f"{identity}% identity over {aligned_cols} aligned columns. "
                      f"{len(nonsyn)} fixed nonsynonymous edits isolated from {len(syn)} "
                      f"synonymous drift changes; Ti/Tv {titv}. "
                      f"{len(top)} ranked candidate rescue loci with donor alleles."),
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites,
+        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
         "assumptions": [
             f"Reading frame taken from {frame_src}; a wrong frame changes every codon call.",
             "Linear gap penalty (-5), not affine. Long indels are penalised more than a "

@@ -12,6 +12,7 @@ Honesty rules enforced here:
   * every suitability weight is declared as an ASSUMPTION, not a source;
   * the pipeline takes food- and space-limited K from the habitat handoff.
 """
+from shared.eligibility import landscape_criteria, record_landscape
 import math
 import random
 
@@ -211,6 +212,10 @@ def scenario(payload):
 
 
 def run(payload: dict) -> dict:
+    audit = landscape_criteria()
+    audit.exclude("HA-stressed", "Exclude scored cells below the stressed area threshold.",
+                  "After climate change the same threshold defines remaining habitat.", "cells")
+
     cfg, before, after, food = scenario(payload)
     rows, cols = cfg["rows"], cfg["cols"]
     cell_area = cfg["cell_km"] ** 2
@@ -234,6 +239,8 @@ def run(payload: dict) -> dict:
         }
 
     b, a = tally(before), tally(after)
+    record_landscape(audit, total_cells, unknown_cells, b["suitable_cells"])
+    audit.record("HA-stressed", removed=known_cells - a["suitable_cells"])
 
     # per-cell transition classes, computed only where BOTH states are known
     gained = lost = held = never = 0
@@ -493,13 +500,14 @@ def run(payload: dict) -> dict:
     ]
 
     return {
+        "eligibility": audit.report(),
         "title": ("Food Chain & Carbon" if payload.get("focus") == "food"
                   else f"Habitat scenario - baseline vs +{cfg['warming_c']:g} C"),
         "headline": headline + " " + food["headline"],
         "metrics": metrics + food["metrics"],
         "tables": tables + food["tables"],
         "charts": charts,
-        "citations": cites + food["citations"],
+        "citations": cites + food["citations"] + audit.citations(),
         "assumptions": [
             "Warming is applied uniformly to every cell; no downscaling, no microclimate.",
             "Suitability is a declared formula, not a fitted species distribution model.",

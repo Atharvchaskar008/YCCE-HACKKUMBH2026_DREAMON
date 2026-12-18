@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from shared.eligibility import landscape_criteria, record_landscape
 from features.habitat.feature import (  # noqa: E402
     _num, _parse, _terrain, _suitability, _patches,
 )
@@ -75,6 +76,10 @@ def _route(grid, lab, rows, cols, src_id, targets, thresh, floor):
 
 
 def run(payload: dict) -> dict:
+    audit = landscape_criteria()
+    audit.exclude("CO-floor", "Omit scored cells below the corridor floor from routing.",
+                  "These cells fall outside the assumed restoration range.", "cells")
+
     cfg = _parse(payload)
     rows, cols = cfg["rows"], cfg["cols"]
     thresh = cfg["suitable_threshold"]
@@ -93,6 +98,8 @@ def run(payload: dict) -> dict:
     unknown_cells = sum(1 for r in range(rows) for c in range(cols) if grid[r][c] is None)
 
     lab, comps = _components(grid, rows, cols, thresh)
+    record_landscape(audit, rows * cols, unknown_cells, sum(map(len, comps)))
+    audit.record("CO-floor", removed=sum(1 for row in grid for v in row if v is not None and v < floor))
     sizes = sorted(((len(m), i) for i, m in enumerate(comps)), reverse=True)
     if not sizes:
         raise ValueError(
@@ -296,12 +303,13 @@ def run(payload: dict) -> dict:
     ]
 
     return {
+        "eligibility": audit.report(),
         "title": "Reconnect habitats",
         "headline": headline,
         "metrics": metrics,
         "tables": tables,
         "charts": charts,
-        "citations": citations,
+        "citations": citations + audit.citations(),
         "assumptions": [
             "The landscape is generated from the seed, not surveyed. Every route here is a "
             "worked example of the method, not a proposal for any real place.",

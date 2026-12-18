@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from shared.eligibility import landscape_criteria, record_landscape
 from features.habitat.feature import (  # noqa: E402
     _parse, _terrain, _suitability, _patches,
 )
@@ -134,6 +135,8 @@ def _parse_removals(payload, rows, cols):
 
 
 def run(payload: dict) -> dict:
+    audit = landscape_criteria()
+
     cfg = _parse(payload)
     rows, cols = cfg["rows"], cfg["cols"]
     thresh = cfg["suitable_threshold"]
@@ -152,6 +155,7 @@ def run(payload: dict) -> dict:
             "to find weak links in. Lower the threshold or raise rainfall.")
 
     bridges = _bridges(grid, rows, cols, thresh)
+    record_landscape(audit, rows * cols, unknown_cells, suitable)
     bset = {tuple(b["cell"]) for b in bridges}
 
     base_sizes = _patches(grid, rows, cols, thresh)
@@ -319,12 +323,13 @@ def run(payload: dict) -> dict:
     ]
 
     return {
+        "eligibility": audit.report(),
         "title": "Find weak links",
         "headline": headline,
         "metrics": metrics,
         "tables": tables,
         "charts": charts,
-        "citations": citations,
+        "citations": citations + audit.citations(),
         "assumptions": [
             "The landscape is generated from the seed, not surveyed. Treat every map here as "
             "a worked example of the method, not as a map of anywhere.",
