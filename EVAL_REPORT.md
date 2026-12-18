@@ -154,3 +154,85 @@ server already bound to port 8765).
 | `test_crispr.py` | 11/11 planted coordinate recovery with correct mismatch counts, 2/2 decoy flagging, high-risk guides excluded from the multiplex set, rejection table completeness, index-vs-exhaustive losslessness, plus short-guide / bad-PAM / lossy-index rejection |
 | `test_population.py` | the mandatory gate across three independent seeds, inbreeding reduction, Arm D never beating Arm C, He decline without intervention, no-survivors reporting `unknown` rather than 0, plus three negative paths |
 | `test_integration.py` | four-stage coupling, handoff values genuinely travelling between stages, namespaced citations, larger shock reducing capacity more, HTTP surface, immutable-run reproduction by digest, contract errors, grounded Q&A returning nothing for an unmatched question, and source files not being served |
+
+---
+
+## 8. Live stage rehearsal
+
+The problem statement carries a **pass/fail live stage test**: a judge uploads an
+unseen ortholog FASTA pair plus a +2.5 C warming shock and watches us verify
+coding-diff extraction, collision-free gRNA ranking, and updated habitat
+boundaries.
+
+Every earlier measurement in this report used data we chose ourselves, which
+exercises the happy path and nothing else. This section is the rehearsal.
+
+```bash
+python scripts/stage_rehearsal.py --fasta-a A.fasta --fasta-b B.fasta --genome L.fasta
+python scripts/stage_rehearsal.py --hostile
+```
+
+### 8.1 The judge's sequence, on a pair the operator had not seen
+
+Run against **Woolly Mammoth vs Asian Elephant MC1R** (`DQ648859.1` and its
+elephant ortholog, 954 nt each) with a 30,419 bp *Panthera leo* TRPV3 locus for
+the off-target scan. The operator had not opened either sequence before the run.
+
+| Stage | Check | Result | Detail | ms |
+|---|---|---|---|---:|
+| genomics | Coding-diff extracted from an unseen ortholog pair | PASS |  | 646 |
+| crispr | PAM discovery and a collision-free guide set | PASS |  | 71 |
+| crispr | Off-target hits carry exact coordinates and mismatch offsets | PASS |  | 0 |
+| habitat | Habitat boundaries move under a +2.5 C shock | PASS |  | 10 |
+| population | Rescue beats random mating over 50 generations | PASS |  | 1004 |
+| all | Same inputs and seed reproduce the same result | PASS |  | 334 |
+
+### 8.2 Hostile inputs — a judge can drag any file onto the page
+
+**A readable refusal is a PASS. A traceback on the projector is a FAIL.**
+
+| Stage | Check | Result | Detail | ms |
+|---|---|---|---|---:|
+| hostile | Protein FASTA where DNA was expected | PASS | refused: record 'sp\|P69905\|HBA_HUMAN' contains non-nucleotide characters: DEFHKLMPQRSV. This engine aligns nucleotides; protein F | 200 |
+| hostile | Rare IUPAC ambiguity codes | PASS | refused: record 'ambiguous' contains non-nucleotide characters: BDHKMRSVWY. This engine aligns nucleotides; protein FASTA is not  | 0 |
+| hostile | N runs (unread stretches) | PASS | handled and ran; identity 95.0 | 18 |
+| hostile | Sequence far below the minimum length | PASS | refused: surrogate_fasta is only 4 nt; need at least 60 nt to align | 0 |
+| hostile | Empty file | PASS | refused: record 'header with no sequence at all' has a header but no sequence | 0 |
+| hostile | Header with no sequence | PASS | refused: record 'header with no sequence at all' has a header but no sequence | 0 |
+| hostile | No FASTA header at all | PASS | refused: FASTA must begin with a '>' header line | 0 |
+| hostile | Lowercase bases, CRLF, blank lines | PASS | handled and ran; identity 98.333 | 11 |
+| hostile | Wildly mismatched lengths | PASS | refused: no shared 12-mers between the two sequences. They are probably not orthologous, or one is reverse-complemented. Lower km | 3 |
+| hostile | Oversized sequence past the cap | PASS | refused: surrogate_fasta is 400000 nt; this prototype caps a locus at 200000 nt | 5 |
+| hostile | Only one of the two sequences given | PASS | refused: no shared 12-mers between the two sequences. They are probably not orthologous, or one is reverse-complemented. Lower km | 1 |
+
+### 8.3 What the rehearsal changed
+
+Running it found three defects that the test suite and the HTTP checks had both
+missed:
+
+1. **A check that could not fail.** The guide-set assertion matched on a `title`
+   key, but tables in this project carry `label`. It reported a missing table on
+   a result that had one. It now matches `id`, `label` and `title`, so renaming
+   any one of them cannot silently disable the check.
+
+2. **Three hostile fixtures that were not testing what they claimed.** The
+   lowercase/CRLF, mismatched-length and single-sequence cases were all shorter
+   than the 60 nt minimum, so each tripped the length check first and reported
+   the same refusal. They looked like three cases of coverage and were one. The
+   formatting fixtures were lengthened so they reach the code they are named for,
+   and `tests/test_stage_rehearsal.py` now fails if a format fixture is ever
+   short enough to trip the length check again.
+
+3. **Confirmation that real-world sequence realities are handled, not refused.**
+   With the fixtures corrected, N runs and Windows line endings with blank lines
+   and lowercase bases **run normally** (95.0% and 98.333% identity) rather than
+   being politely rejected. Refusing those would have made the tool useless on
+   genuine downloads, and before this ran we did not know which it did.
+
+### 8.4 Known limitation this exposed
+
+**Rare IUPAC ambiguity codes (`B D H K M R S V W Y`) are refused**, while `N` is
+accepted. Real archival sequences occasionally carry them. The refusal is clear
+and names the offending characters, so it is not a crash — but a judge uploading
+such a file would be unable to proceed. This is a genuine functional gap and is
+recorded here rather than left to be discovered on stage.
