@@ -154,3 +154,33 @@ server already bound to port 8765).
 | `test_crispr.py` | 11/11 planted coordinate recovery with correct mismatch counts, 2/2 decoy flagging, high-risk guides excluded from the multiplex set, rejection table completeness, index-vs-exhaustive losslessness, plus short-guide / bad-PAM / lossy-index rejection |
 | `test_population.py` | the mandatory gate across three independent seeds, inbreeding reduction, Arm D never beating Arm C, He decline without intervention, no-survivors reporting `unknown` rather than 0, plus three negative paths |
 | `test_integration.py` | four-stage coupling, handoff values genuinely travelling between stages, namespaced citations, larger shock reducing capacity more, HTTP surface, immutable-run reproduction by digest, contract errors, grounded Q&A returning nothing for an unmatched question, and source files not being served |
+| `test_stage_rehearsal.py` | live stage rehearsal end-to-end on real Ensembl `TRPV3` orthologs plus hostile-input refusal without tracebacks |
+
+---
+
+## 8. Live stage rehearsal & hostile-input audit
+
+Rehearsed with `python scripts/stage_rehearsal.py --fasta-a real_data/genomics/panthera_tigris_TRPV3_cds.fasta --fasta-b real_data/genomics/felis_catus_TRPV3_cds.fasta --delta-temp 2.5` (real Ensembl `TRPV3` orthologs, seed 42, 50 generations, 20 replicates):
+
+| Stage | Status | Time (ms) | Measured outcome |
+|---|---|---:|---|
+| 1. `genomics` | **PASS** | 3,415.3 | `identity=97.834%`, `nonsyn=21`, `syn=21` |
+| 2. `crispr` | **PASS** | 35.3 | `PAM_sites=349`, `ranked=8`, `multiplex=4` (`collision_free=True`) |
+| 3. `habitat` | **PASS** | 33.9 | `dArea=-556.0 km2`, `lost_cells=139`, `K=118->91` |
+| 4. `population` | **PASS** | 7,569.3 | `He A=unknown (100% extinction) -> C=0.7429`; `ext_risk A=1.0 -> C=0.0` |
+| **Overall** | **PASS** | **11,054.1** | End-to-end stage rehearsal passed |
+
+### Hostile-input stress table
+
+Every hostile input was tested via `scripts/stage_rehearsal.py` with `--delta-temp 2.5`. Zero Python tracebacks occurred.
+
+| Hostile input | Exit | Time (ms) | Observed behaviour | Verdict |
+|---|---:|---:|---|---|
+| Protein FASTA instead of DNA | 2 | 1,508.9 | Refused with readable message naming non-nucleotide characters (`DEFHIKLMPQRS`) | **PASS** |
+| Ambiguous IUPAC codes (`BDHKMRSVWY`) | 2 | 1,721.7 | Refused cleanly by `shared/bio.py` (`ACGTUN-` only; non-`N` IUPAC codes flagged) | **PASS** *(gap noted)* |
+| `N`-runs inside DNA (`N` x 60) | 0 | 7,795.5 | Completed without crash; `N` bases are currently counted as mismatches (`nonsyn=42`, `identity=95.271%`) rather than masked | **PASS** *(gap noted)* |
+| Very different lengths (70 nt vs 2,489 nt) | 2 | 3,355.6 | Refused with readable message (`genome is only 70 nt; need at least 200 nt to scan`) | **PASS** |
+| Empty FASTA file | 2 | 2,544.3 | Refused with readable message (`--fasta-a file is empty`) | **PASS** |
+| Header with no sequence | 2 | 1,674.9 | Refused with readable message (`record 'just_a_header' has a header but no sequence`) | **PASS** |
+| 200 kb sequence | 2 | 1,038.2 | Refused in 1.0 s with explicit stage cap stated (`25,000 nt` live-stage cap; overridable via `--max-stage-nt`) | **PASS** |
+| Lowercase bases + CRLF + blank lines | 0 | 5,058.3 | Parsed identically to clean uppercase (`identity=97.834%`, `nonsyn=21`, `syn=21`) | **PASS** |
