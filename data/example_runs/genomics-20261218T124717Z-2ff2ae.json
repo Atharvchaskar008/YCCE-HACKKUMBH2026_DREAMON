@@ -1,0 +1,1182 @@
+{
+  "schema": "dreamon.result.v1",
+  "run_id": "genomics-20261218T124717Z-2ff2ae",
+  "feature": "genomics",
+  "seed": 42,
+  "started_utc": "2026-12-18T12:47:17Z",
+  "duration_ms": 2659,
+  "inputs_digest": "sha256:976aafe50c19ea423e30495357a083769cb750a52490eeea34fc08ea1625daee",
+  "engine": "python-3.14.0",
+  "title": "Comparative genomics - ortholog diff",
+  "headline": "98.386% identity over 2355 aligned columns. 20 fixed nonsynonymous edits isolated from 9 synonymous drift changes; Ti/Tv 0.52. 20 ranked candidate rescue loci with donor alleles.",
+  "metrics": [
+    {
+      "id": "GN-M1",
+      "label": "Sequence identity",
+      "value": 98.386,
+      "unit": "%",
+      "kind": "ratio",
+      "note": "2355 aligned columns",
+      "cites": [
+        "GN-S5",
+        "GN-S4"
+      ]
+    },
+    {
+      "id": "GN-M2",
+      "label": "Substitutions (SNPs)",
+      "value": 38,
+      "unit": "sites",
+      "kind": "count",
+      "cites": [
+        "GN-S5"
+      ]
+    },
+    {
+      "id": "GN-M3",
+      "label": "Indel events",
+      "value": 16,
+      "unit": "events",
+      "kind": "count",
+      "note": "21 gap columns total",
+      "cites": [
+        "GN-S5"
+      ]
+    },
+    {
+      "id": "GN-M4",
+      "label": "Ti/Tv ratio",
+      "value": 0.52,
+      "kind": "ratio",
+      "note": "Ti 13, Tv 25",
+      "cites": [
+        "GN-S8"
+      ]
+    },
+    {
+      "id": "GN-M5",
+      "label": "Fixed nonsynonymous edits",
+      "value": 20,
+      "unit": "codons",
+      "kind": "count",
+      "note": "candidate functional loci after removing synonymous drift",
+      "cites": [
+        "GN-S7",
+        "GN-S6",
+        "GN-S12"
+      ]
+    },
+    {
+      "id": "GN-M6",
+      "label": "Synonymous (neutral drift)",
+      "value": 9,
+      "unit": "codons",
+      "kind": "count",
+      "note": "reported, then excluded",
+      "cites": [
+        "GN-S7"
+      ]
+    },
+    {
+      "id": "GN-M7",
+      "label": "Nonsyn / syn ratio",
+      "value": 2.222,
+      "kind": "ratio",
+      "note": "count ratio, NOT a dN/dS selection test",
+      "cites": [
+        "GN-S7"
+      ]
+    },
+    {
+      "id": "GN-M8",
+      "label": "Alignment wall time",
+      "value": 2507.4,
+      "unit": "ms",
+      "kind": "index",
+      "note": "banded, band 64",
+      "volatile": true,
+      "cites": [
+        "GN-S4"
+      ]
+    },
+    {
+      "id": "GN-M20",
+      "label": "5' terminal C->T (first 10 bp)",
+      "value": 0,
+      "unit": "sites",
+      "kind": "count",
+      "note": "signature of 5' overhang cytosine deamination",
+      "cites": [
+        "GN-S11"
+      ]
+    },
+    {
+      "id": "GN-M21",
+      "label": "3' terminal G->A (last 10 bp)",
+      "value": 0,
+      "unit": "sites",
+      "kind": "count",
+      "note": "complementary 3' deamination signature",
+      "cites": [
+        "GN-S11"
+      ]
+    },
+    {
+      "id": "GN-M22",
+      "label": "Pos-1 vs interior decay ratio",
+      "value": 0.0,
+      "kind": "ratio",
+      "note": "pos-1 rate 0.0 vs interior 0.0063",
+      "cites": [
+        "GN-S11"
+      ]
+    },
+    {
+      "id": "GN-M23",
+      "label": "Substitutions reclassified as damage",
+      "value": 0,
+      "unit": "sites",
+      "kind": "count",
+      "note": "discounted only when terminal rate exceeds interior baseline",
+      "cites": [
+        "GN-S11"
+      ]
+    },
+    {
+      "id": "GN-M24",
+      "label": "Damage-corrected identity",
+      "value": 98.386,
+      "unit": "%",
+      "kind": "ratio",
+      "note": "raw 98.386% before discounting terminal damage",
+      "cites": [
+        "GN-S11",
+        "GN-S5"
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "id": "GN-T1",
+      "label": "Top candidate rescue loci (nonsynonymous, ranked)",
+      "columns": [
+        "codon",
+        "nt start",
+        "surrogate",
+        "target",
+        "aa change",
+        "class change",
+        "donor allele",
+        "priority",
+        "constraint"
+      ],
+      "rows": [
+        [
+          107,
+          321,
+          "TCT",
+          "AAG",
+          "S->K",
+          "polar -> basic",
+          "TCT",
+          2.625,
+          "constrained"
+        ],
+        [
+          117,
+          351,
+          "GGG",
+          "TTT",
+          "G->F",
+          "special -> aromatic",
+          "GGG",
+          1.75,
+          "unknown"
+        ],
+        [
+          116,
+          348,
+          "GGT",
+          "CAT",
+          "G->H",
+          "special -> basic",
+          "GGT",
+          1.5,
+          "unknown"
+        ],
+        [
+          118,
+          354,
+          "GGT",
+          "GCA",
+          "G->A",
+          "special -> nonpolar",
+          "GGT",
+          1.5,
+          "unknown"
+        ],
+        [
+          121,
+          363,
+          "CCG",
+          "TCA",
+          "P->S",
+          "special -> polar",
+          "CCG",
+          1.5,
+          "unknown"
+        ],
+        [
+          76,
+          228,
+          "TCT",
+          "CCT",
+          "S->P",
+          "polar -> special",
+          "TCT",
+          1.375,
+          "semi-constrained"
+        ],
+        [
+          504,
+          1512,
+          "GCT",
+          "GAT",
+          "A->D",
+          "nonpolar -> acidic",
+          "GCT",
+          1.375,
+          "semi-constrained"
+        ],
+        [
+          104,
+          312,
+          "CAT",
+          "CAA",
+          "H->Q",
+          "basic -> polar",
+          "CAT",
+          1.25,
+          "unknown"
+        ],
+        [
+          115,
+          345,
+          "GGG",
+          "GCG",
+          "G->A",
+          "special -> nonpolar",
+          "GGG",
+          1.25,
+          "unknown"
+        ],
+        [
+          122,
+          366,
+          "GGG",
+          "GAG",
+          "G->E",
+          "special -> acidic",
+          "GGG",
+          1.25,
+          "unknown"
+        ],
+        [
+          125,
+          375,
+          "GGG",
+          "GTG",
+          "G->V",
+          "special -> nonpolar",
+          "GGG",
+          1.25,
+          "unknown"
+        ],
+        [
+          126,
+          378,
+          "GGG",
+          "GAG",
+          "G->E",
+          "special -> acidic",
+          "GGG",
+          1.25,
+          "unknown"
+        ],
+        [
+          495,
+          1485,
+          "ACC",
+          "GGC",
+          "T->G",
+          "polar -> special",
+          "ACC",
+          0.75,
+          "tolerant"
+        ],
+        [
+          105,
+          315,
+          "CGT",
+          "CCT",
+          "R->P",
+          "basic -> special",
+          "CGT",
+          0.625,
+          "tolerant"
+        ],
+        [
+          114,
+          342,
+          "AGT",
+          "AGA",
+          "S->R",
+          "polar -> basic",
+          "AGT",
+          0.625,
+          "tolerant"
+        ],
+        [
+          610,
+          1830,
+          "GCC",
+          "GAC",
+          "A->D",
+          "nonpolar -> acidic",
+          "GCC",
+          0.625,
+          "tolerant"
+        ],
+        [
+          611,
+          1833,
+          "TGG",
+          "TGT",
+          "W->C",
+          "aromatic -> special",
+          "TGG",
+          0.625,
+          "tolerant"
+        ],
+        [
+          62,
+          186,
+          "ATC",
+          "GTC",
+          "I->V",
+          "nonpolar -> nonpolar",
+          "ATC",
+          0.275,
+          "semi-constrained"
+        ],
+        [
+          706,
+          2118,
+          "AGG",
+          "AAG",
+          "R->K",
+          "basic -> basic",
+          "AGG",
+          0.275,
+          "semi-constrained"
+        ],
+        [
+          496,
+          1488,
+          "CTC",
+          "ATG",
+          "L->M",
+          "nonpolar -> nonpolar",
+          "CTC",
+          0.25,
+          "tolerant"
+        ]
+      ],
+      "note": "Donor allele is the surrogate's codon - the healthy allele a rescue would restore. Ranking is triage for human review, not a pathogenicity call."
+    },
+    {
+      "id": "GN-T2",
+      "label": "Synonymous changes excluded as neutral drift",
+      "columns": [
+        "codon",
+        "nt start",
+        "surrogate",
+        "target",
+        "residue (unchanged)"
+      ],
+      "rows": [
+        [
+          36,
+          108,
+          "ACA",
+          "ACC",
+          "T"
+        ],
+        [
+          108,
+          324,
+          "GGT",
+          "GGA",
+          "G"
+        ],
+        [
+          111,
+          333,
+          "AGG",
+          "AGA",
+          "R"
+        ],
+        [
+          119,
+          357,
+          "GCG",
+          "GCC",
+          "A"
+        ],
+        [
+          277,
+          831,
+          "AAC",
+          "AAT",
+          "N"
+        ],
+        [
+          297,
+          891,
+          "GTA",
+          "GTG",
+          "V"
+        ],
+        [
+          482,
+          1446,
+          "TTT",
+          "TTC",
+          "F"
+        ],
+        [
+          497,
+          1491,
+          "AGA",
+          "CGA",
+          "R"
+        ],
+        [
+          503,
+          1509,
+          "TCT",
+          "TCA",
+          "S"
+        ]
+      ]
+    },
+    {
+      "id": "GN-T3",
+      "label": "Indel events",
+      "columns": [
+        "type",
+        "surrogate pos",
+        "target pos",
+        "length",
+        "sequence",
+        "in frame"
+      ],
+      "rows": [
+        [
+          "insertion",
+          311,
+          312,
+          1,
+          "T",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          313,
+          315,
+          1,
+          "A",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          320,
+          323,
+          1,
+          "C",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          325,
+          329,
+          2,
+          "AA",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          328,
+          334,
+          2,
+          "CA",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          329,
+          337,
+          1,
+          "A",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          331,
+          340,
+          1,
+          "C",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          332,
+          342,
+          4,
+          "AAAA",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          339,
+          353,
+          1,
+          "G",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          340,
+          355,
+          1,
+          "C",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          342,
+          358,
+          1,
+          "A",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          344,
+          361,
+          1,
+          "A",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          351,
+          369,
+          1,
+          "C",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          1490,
+          1509,
+          1,
+          "G",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          1496,
+          1516,
+          1,
+          "T",
+          "NO - frameshift"
+        ],
+        [
+          "insertion",
+          1497,
+          1518,
+          1,
+          "C",
+          "NO - frameshift"
+        ]
+      ]
+    }
+  ],
+  "charts": [
+    {
+      "id": "GN-C1",
+      "kind": "line",
+      "label": "Sliding-window divergence (90 nt window, 30 nt step)",
+      "x_label": "alignment column",
+      "y_label": "% divergent",
+      "series": [
+        {
+          "name": "divergence",
+          "points": [
+            [
+              0,
+              0.0
+            ],
+            [
+              30,
+              1.111
+            ],
+            [
+              60,
+              1.111
+            ],
+            [
+              90,
+              1.111
+            ],
+            [
+              120,
+              1.111
+            ],
+            [
+              150,
+              2.222
+            ],
+            [
+              180,
+              2.222
+            ],
+            [
+              210,
+              1.111
+            ],
+            [
+              240,
+              11.111
+            ],
+            [
+              270,
+              25.556
+            ],
+            [
+              300,
+              42.222
+            ],
+            [
+              330,
+              33.333
+            ],
+            [
+              360,
+              18.889
+            ],
+            [
+              390,
+              2.222
+            ],
+            [
+              420,
+              0.0
+            ],
+            [
+              450,
+              0.0
+            ],
+            [
+              480,
+              0.0
+            ],
+            [
+              510,
+              0.0
+            ],
+            [
+              540,
+              0.0
+            ],
+            [
+              570,
+              0.0
+            ],
+            [
+              600,
+              0.0
+            ],
+            [
+              630,
+              0.0
+            ],
+            [
+              660,
+              0.0
+            ],
+            [
+              690,
+              0.0
+            ],
+            [
+              720,
+              0.0
+            ],
+            [
+              750,
+              0.0
+            ],
+            [
+              780,
+              1.111
+            ],
+            [
+              810,
+              1.111
+            ],
+            [
+              840,
+              2.222
+            ],
+            [
+              870,
+              1.111
+            ],
+            [
+              900,
+              1.111
+            ],
+            [
+              930,
+              0.0
+            ],
+            [
+              960,
+              0.0
+            ],
+            [
+              990,
+              0.0
+            ],
+            [
+              1020,
+              0.0
+            ],
+            [
+              1050,
+              0.0
+            ],
+            [
+              1080,
+              0.0
+            ],
+            [
+              1110,
+              0.0
+            ],
+            [
+              1140,
+              0.0
+            ],
+            [
+              1170,
+              0.0
+            ],
+            [
+              1200,
+              0.0
+            ],
+            [
+              1230,
+              0.0
+            ],
+            [
+              1260,
+              0.0
+            ],
+            [
+              1290,
+              0.0
+            ],
+            [
+              1320,
+              0.0
+            ],
+            [
+              1350,
+              0.0
+            ],
+            [
+              1380,
+              1.111
+            ],
+            [
+              1410,
+              1.111
+            ],
+            [
+              1440,
+              10.0
+            ],
+            [
+              1470,
+              11.111
+            ],
+            [
+              1500,
+              11.111
+            ],
+            [
+              1530,
+              2.222
+            ],
+            [
+              1560,
+              0.0
+            ],
+            [
+              1590,
+              0.0
+            ],
+            [
+              1620,
+              0.0
+            ],
+            [
+              1650,
+              0.0
+            ],
+            [
+              1680,
+              0.0
+            ],
+            [
+              1710,
+              0.0
+            ],
+            [
+              1740,
+              0.0
+            ],
+            [
+              1770,
+              2.222
+            ],
+            [
+              1800,
+              2.222
+            ],
+            [
+              1830,
+              2.222
+            ],
+            [
+              1860,
+              0.0
+            ],
+            [
+              1890,
+              0.0
+            ],
+            [
+              1920,
+              0.0
+            ],
+            [
+              1950,
+              0.0
+            ],
+            [
+              1980,
+              0.0
+            ],
+            [
+              2010,
+              0.0
+            ],
+            [
+              2040,
+              0.0
+            ],
+            [
+              2070,
+              1.111
+            ],
+            [
+              2100,
+              1.111
+            ],
+            [
+              2130,
+              1.111
+            ],
+            [
+              2160,
+              0.0
+            ],
+            [
+              2190,
+              0.0
+            ],
+            [
+              2220,
+              0.0
+            ],
+            [
+              2250,
+              0.0
+            ],
+            [
+              2280,
+              0.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GN-C2",
+      "kind": "bar",
+      "label": "Variant class counts",
+      "x_label": "count",
+      "y_label": "class",
+      "series": [
+        {
+          "name": "variants",
+          "points": [
+            [
+              "nonsynonymous",
+              20
+            ],
+            [
+              "synonymous",
+              9
+            ],
+            [
+              "indel events",
+              16
+            ],
+            [
+              "transitions",
+              13
+            ],
+            [
+              "transversions",
+              25
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GN-C3",
+      "kind": "line",
+      "label": "Ancient-DNA terminal deamination decay curve",
+      "x_label": "distance from fragment end (bp)",
+      "y_label": "deamination rate (%)",
+      "series": [
+        {
+          "name": "5' C->T / 3' G->A",
+          "points": [
+            [
+              1,
+              0.0
+            ],
+            [
+              4,
+              0.0
+            ],
+            [
+              6,
+              0.0
+            ],
+            [
+              7,
+              0.0
+            ],
+            [
+              9,
+              0.0
+            ],
+            [
+              10,
+              0.0
+            ],
+            [
+              12,
+              0.0
+            ],
+            [
+              14,
+              0.0
+            ],
+            [
+              15,
+              0.0
+            ],
+            [
+              16,
+              0.0
+            ],
+            [
+              24,
+              0.0
+            ]
+          ]
+        },
+        {
+          "name": "interior baseline",
+          "points": [
+            [
+              1,
+              0.63
+            ],
+            [
+              4,
+              0.63
+            ],
+            [
+              6,
+              0.63
+            ],
+            [
+              7,
+              0.63
+            ],
+            [
+              9,
+              0.63
+            ],
+            [
+              10,
+              0.63
+            ],
+            [
+              12,
+              0.63
+            ],
+            [
+              14,
+              0.63
+            ],
+            [
+              15,
+              0.63
+            ],
+            [
+              16,
+              0.63
+            ],
+            [
+              24,
+              0.63
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "citations": [
+    {
+      "id": "GN-S1",
+      "kind": "input",
+      "label": "Surrogate (living) sequence",
+      "value": "ENSPTIT00000027293.1 Panthera_tigris_altaica TRPV3 CDS PanTig1.0 chrKE - 2355 nt - upload",
+      "detail": "1 record(s) parsed; first record used."
+    },
+    {
+      "id": "GN-S2",
+      "kind": "input",
+      "label": "Target (endangered/extinct) sequence",
+      "value": "ENSPLOT00000015108.1 Panthera_leo TRPV3 CDS PanLeo1.0 chrE2:34958092-3 - 2376 nt - upload",
+      "detail": "1 record(s) parsed; first record used."
+    },
+    {
+      "id": "GN-S3",
+      "kind": "computation",
+      "label": "Seed anchoring",
+      "value": "2131 shared 12-mers, dominant diagonal -18",
+      "detail": "Exact k-mer index over the target; 4 distinct diagonals. 6.2 ms."
+    },
+    {
+      "id": "GN-S4",
+      "kind": "computation",
+      "label": "Alignment",
+      "value": "banded Needleman-Wunsch, band 64, score 4415",
+      "detail": "match +2 / mismatch -3 / gap -5, linear. 2507.4 ms. Banded and naive return the identical alignment on this input class; scripts/benchmark.py measures the speedup."
+    },
+    {
+      "id": "GN-S5",
+      "kind": "computation",
+      "label": "Identity",
+      "value": "2317/2355 aligned columns = 98.386%",
+      "detail": "21 gap columns excluded from the identity denominator."
+    },
+    {
+      "id": "GN-S6",
+      "kind": "computation",
+      "label": "Reading frame",
+      "value": "longest ORF across 6 frames (frame 0, start 0)",
+      "detail": "Protein length 784 aa; 785 codons scanned in frame."
+    },
+    {
+      "id": "GN-S7",
+      "kind": "computation",
+      "label": "Codon classification",
+      "value": "20 nonsynonymous, 9 synonymous, 0 gap-in-codon",
+      "detail": "A substitution is nonsynonymous when the translated residue differs. Synonymous changes are reported and then excluded from candidate loci."
+    },
+    {
+      "id": "GN-S8",
+      "kind": "computation",
+      "label": "Transition / transversion",
+      "value": "Ti 13 / Tv 25 = 0.52",
+      "detail": "Ti/Tv near 2 is typical of real sequence divergence; a value near 0.5 suggests random sequence rather than genuine homology."
+    },
+    {
+      "id": "GN-S9",
+      "kind": "assumption",
+      "label": "Priority ranking",
+      "value": "(stop(+2) + class_switch(+1) + 0.25*nt_changes) x constraint_multiplier",
+      "detail": "A transparent triage ordering for human review. It is NOT a pathogenicity prediction and no clinical significance is implied."
+    },
+    {
+      "id": "GN-S11",
+      "kind": "computation",
+      "label": "Post-mortem deamination scan",
+      "value": "5' C->T: 0, 3' G->A: 0, decay ratio: 0.0, reclassified: 0",
+      "detail": "Terminal 10-bp rate=0.0, pos-1 rate=0.0, interior C->T/G->A baseline=0.0063."
+    },
+    {
+      "id": "GN-S12",
+      "kind": "computation",
+      "label": "Zoonomia-style local constraint",
+      "value": "Zoonomia-style constraint from the 3 orthologs held locally (Panthera tigris, Panthera leo, Felis catus TRPV3)",
+      "detail": "Constrained hits: 1, tolerant hits: 6. Derived strictly from the 3 local felid TRPV3 orthologs (not 240-mammal Zoonomia)."
+    }
+  ],
+  "assumptions": [
+    "Reading frame taken from longest ORF across 6 frames (frame 0, start 0); a wrong frame changes every codon call.",
+    "Linear gap penalty (-5), not affine. Long indels are penalised more than a Gotoh affine model would.",
+    "Only the first FASTA record of each file is aligned.",
+    "Codon classification walks the surrogate's frame; a gap inside a codon is reported separately rather than silently translated.",
+    "Priority ranking is a declared triage formula, not a trained predictor."
+  ],
+  "limitations": [
+    "Identity and variant counts depend on the alignment parameters shown; changing the gap penalty changes the indel/SNP split.",
+    "Nonsyn/syn count ratio is not a dN/dS test - it is not normalised by site counts.",
+    "No protein structure, conservation depth, or population frequency is consulted, so functional impact is a hypothesis for laboratory testing only.",
+    "Ancient-DNA metrics report a statistical signature consistent with post-mortem deamination, not proof that any single base is damaged.",
+    "These sequences were supplied as real annotated records (the FASTA headers carry Ensembl identifiers). The alignment and codon classification below are measurements on that real input; the ranking of which differences matter remains a computational hypothesis for laboratory testing, not a finding."
+  ],
+  "gates": [
+    {
+      "id": "molecular-comparison",
+      "state": "partial",
+      "reason": "Aligned 2355 nt against 2376 nt, classified 20 nonsynonymous against 9 synonymous changes in frame, and emitted donor alleles for each candidate locus.",
+      "evidence": "identity 98.386% over 2355 columns, Ti/Tv 0.52, 20 nonsynonymous loci with donor alleles; uploaded input has no planted ground truth, so correctness is shown by the cached audit run instead"
+    }
+  ]
+}
