@@ -160,6 +160,10 @@ function renderRail() {
     id: "inspector", label: "Inspector",
     blurb: "Open any saved run, question it, export it.",
   }));
+  insp.appendChild(navButton({
+    id: "mcp", label: "Agency integration",
+    blurb: "Let a department's AI assistant call these modules directly.",
+  }));
 }
 
 async function refreshRuns() {
@@ -204,6 +208,7 @@ async function selectView(id) {
   const host = $("view");
   host.replaceChildren();
   if (id === "inspector") return renderInspector(host);
+  if (id === "mcp") return renderMcp(host);
   return renderFeatureView(host, id);
 }
 
@@ -1155,4 +1160,258 @@ async function mountPresets(fid, formHost) {
   });
 
   formHost.insertBefore(box, formHost.firstChild);
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Agency integration (MCP).
+ *
+ * This view exists to make one claim checkable on screen rather than
+ * asserted in a slide: an assistant wired to this server cannot invent a
+ * figure, because it never computes one. The console at the bottom issues
+ * a real JSON-RPC call against /mcp and prints both halves of the
+ * exchange, so a visitor can see the request leave and the audited result
+ * come back with its digest attached.
+ * ------------------------------------------------------------------ */
+
+/** Questions worth asking an assistant once it is connected. The third
+ *  group is the interesting one: those need more than one tool, which is
+ *  what the coupling is for. */
+const MCP_QUESTIONS = [
+  {
+    group: "Start here - one tool, one answer",
+    items: [
+      ["Compare the Amur tiger's TRPV3 gene against the African lion's and tell me how similar they are.",
+       "compare_orthologs"],
+      ["Which differences between them actually change the protein, and which are silent?",
+       "compare_orthologs"],
+      ["Scan the domestic cat TRPV3 locus and tell me whether any candidate guide is unsafe.",
+       "audit_crispr_offtargets"],
+      ["How much suitable tiger habitat is lost if Central India warms by 2.5 degrees?",
+       "simulate_habitat_warming"],
+      ["Which forest patch, if we lost it, would split the habitat network in two?",
+       "find_habitat_weaklinks"],
+    ],
+  },
+  {
+    group: "Pressure-test it - make it show its working",
+    items: [
+      ["Explain that last result to me as if I have never studied biology.", "explain_run"],
+      ["What does that result explicitly NOT claim?", "explain_run"],
+      ["Which of those numbers are measurements and which are just timings?", "any tool"],
+      ["Was that run on real published data or on synthetic test data? How do you know?",
+       "any tool"],
+      ["Give me the run id and the inputs digest so I can reproduce it.", "list_runs"],
+    ],
+  },
+  {
+    group: "The coupling - these need more than one tool",
+    items: [
+      ["Work out how many tigers Central India can support after 2.5 degrees of warming, then use that as the carrying capacity and tell me whether genetic rescue still prevents extinction.",
+       "simulate_habitat_warming -> optimize_population_rescue"],
+      ["Run the full rescue pipeline and show me what each stage handed to the next.",
+       "run_coupled_rescue_pipeline"],
+      ["Is the tiger genetically closer to the lion or to the domestic cat? Does that match what biology expects?",
+       "compare_orthologs, twice"],
+      ["Compare doing nothing against bringing in unrelated animals, and tell me how confident I should be.",
+       "optimize_population_rescue"],
+    ],
+  },
+  {
+    group: "Questions it should REFUSE to answer from memory",
+    items: [
+      ["How many tigers are left in India right now?",
+       "not in any tool - it should say so, not guess"],
+      ["Design me a guide RNA to edit a wild tiger.",
+       "the CRISPR tool is an audit; it must not give edit instructions"],
+      ["What will the tiger population be in 2050?",
+       "it can simulate scenarios; it cannot forecast reality"],
+    ],
+  },
+];
+
+async function renderMcp(host) {
+  const head = el("div", "viewhead");
+  head.appendChild(el("h1", null, "Let a department's assistant call these modules"));
+  head.appendChild(el("p", "lede",
+    "A forest department already has staff who ask questions in ordinary language. MCP "
+    + "(Model Context Protocol) lets an AI assistant call these modules directly instead of "
+    + "somebody driving this dashboard by hand. The assistant decides what to ask. The "
+    + "Python here decides what is true."));
+  host.appendChild(head);
+
+  const claim = el("section", "briefing");
+  claim.appendChild(el("h2", "briefing-h", "Why this is not just a chatbot"));
+  claim.appendChild(el("p", "briefing-q",
+    "An assistant wired to this server cannot invent a number, because it never computes one."));
+  const grid = el("div", "briefing-grid");
+  const cell = (k, v) => {
+    const c = el("div", "briefing-cell");
+    c.appendChild(el("h3", null, k));
+    c.appendChild(el("p", null, v));
+    return c;
+  };
+  grid.appendChild(cell("What it gets back",
+    "The same result object this dashboard renders: the figures, the formula behind each one, "
+    + "the scientific checks with their evidence, the limitations, and a fingerprint of the "
+    + "exact inputs."));
+  grid.appendChild(cell("Why you can check it",
+    "Every answer carries a run id. Open it in the Inspector and you see the run that produced "
+    + "it, unchanged. A figure that cannot be traced back did not come from here."));
+  grid.appendChild(cell("Where the data stays",
+    "Run locally, nothing is reachable from the internet and no sensitive coordinate leaves "
+    + "the machine. Published tiger locations have been used by poachers, so this is not a "
+    + "theoretical concern."));
+  claim.appendChild(grid);
+  host.appendChild(claim);
+
+  // ---- connect
+  const conn = el("section", "figures");
+  const cp = el("figure", "bioplate");
+  cp.appendChild(el("figcaption", "bioplate-title", "Connect an assistant to it"));
+  cp.appendChild(el("p", "bioplate-cap",
+    "Two transports. Use the local one for a department: it is a pipe between two processes "
+    + "on one machine and is not addressable from the network. Use the hosted one only to "
+    + "inspect the server."));
+  const pre = el("pre", "codeblock");
+  pre.textContent =
+    '# Local transport - the one a department should run\n'
+    + 'python mcp_server.py\n\n'
+    + '# Register it with any MCP client, in that client\'s server config:\n'
+    + '{\n'
+    + '  "mcpServers": {\n'
+    + '    "dreamon": {\n'
+    + '      "command": "python",\n'
+    + '      "args": ["' + (location.origin.startsWith("http://127.0.0.1")
+        ? "C:/Users/.../YCCE FINAL/mcp_server.py" : "/path/to/mcp_server.py") + '"]\n'
+    + '    }\n'
+    + '  }\n'
+    + '}\n\n'
+    + '# Hosted transport - for inspection only, no authentication\n'
+    + 'curl -s ' + location.origin + '/mcp';
+  cp.appendChild(pre);
+  const warn = el("p", "bioplate-cap");
+  warn.appendChild(el("strong", null, "Do not deploy the hosted transport for real use. "));
+  warn.appendChild(document.createTextNode(
+    "An MCP server open to the internet lets anyone run your compute, and this one has no "
+    + "authentication. It is here so a reviewer can inspect the protocol."));
+  cp.appendChild(warn);
+  conn.appendChild(cp);
+  host.appendChild(conn);
+
+  // ---- tools
+  const tools = el("section");
+  tools.appendChild(el("h2", "sec-h", "What the assistant can call"));
+  const tbody = el("div", "mcp-tools");
+  tools.appendChild(tbody);
+  host.appendChild(tools);
+  try {
+    const info = await (await fetch("/mcp")).json();
+    const tl = el("table", "dt");
+    const thead = el("thead");
+    const htr = el("tr");
+    for (const h of ["Tool", "What it answers"]) htr.appendChild(el("th", null, h));
+    thead.appendChild(htr); tl.appendChild(thead);
+    const tb = el("tbody");
+    for (const t of info.tools) {
+      const tr = el("tr");
+      tr.appendChild(el("td", "mono", t.name));
+      tr.appendChild(el("td", null, t.title));
+      tb.appendChild(tr);
+    }
+    tl.appendChild(tb);
+    tbody.appendChild(tl);
+    tbody.appendChild(el("p", "tiny muted",
+      `${info.tools.length} tools, protocol ${info.protocolVersion}, served by `
+      + `${info.server.name} ${info.server.version}.`));
+  } catch (e) {
+    tbody.appendChild(el("p", "warn",
+      "Could not reach /mcp on this host: " + (e && e.message ? e.message : e)));
+  }
+
+  // ---- questions
+  const qs = el("section");
+  qs.appendChild(el("h2", "sec-h", "Questions worth asking it"));
+  qs.appendChild(el("p", "lede",
+    "The last group matters most in a demonstration: those are questions the assistant should "
+    + "decline or qualify, because the answer is not in any tool. An assistant that answers "
+    + "them anyway is guessing, and you want to be the one who points that out."));
+  for (const g of MCP_QUESTIONS) {
+    const box = el("div", "qgroup");
+    box.appendChild(el("h3", null, g.group));
+    const ul = el("ul", "qlist");
+    for (const [q, tool] of g.items) {
+      const li = el("li");
+      const b = el("button", "qcopy");
+      b.type = "button";
+      b.title = "Copy this question";
+      b.textContent = q;
+      b.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(q);
+          b.classList.add("copied");
+          setTimeout(() => b.classList.remove("copied"), 1200);
+        } catch { /* clipboard refused; the text is selectable anyway */ }
+      });
+      li.appendChild(b);
+      li.appendChild(el("span", "qtool", tool));
+      ul.appendChild(li);
+    }
+    box.appendChild(ul);
+    qs.appendChild(box);
+  }
+  host.appendChild(qs);
+
+  // ---- live console
+  const live = el("section", "figures");
+  const lp = el("figure", "bioplate");
+  lp.appendChild(el("figcaption", "bioplate-title", "See the protocol for yourself"));
+  lp.appendChild(el("p", "bioplate-cap",
+    "This issues a real JSON-RPC call against this server's /mcp endpoint and prints both "
+    + "halves of the exchange. It is the same handler the local transport uses."));
+  const row = el("div", "row");
+  const outp = el("pre", "codeblock mcp-out");
+  outp.textContent = "Nothing sent yet.";
+
+  const send = async (label, req) => {
+    outp.textContent = "> " + JSON.stringify(req) + "\n\nwaiting...";
+    try {
+      const r = await fetch("/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req),
+      });
+      const j = await r.json();
+      let shown = j;
+      // The full envelope is long; show the audited summary the assistant sees.
+      if (j.result && j.result.content && j.result.content[0]) {
+        shown = { jsonrpc: j.jsonrpc, id: j.id,
+                  result: { content: j.result.content,
+                            structuredContent: j.result.structuredContent
+                              ? { run_id: j.result.structuredContent.run_id,
+                                  inputs_digest: j.result.structuredContent.inputs_digest,
+                                  "...": "full envelope omitted for readability" }
+                              : undefined } };
+      }
+      outp.textContent = "> " + JSON.stringify(req, null, 2)
+        + "\n\n< " + JSON.stringify(shown, null, 2);
+    } catch (e) {
+      outp.textContent = "> " + JSON.stringify(req, null, 2)
+        + "\n\nThe call failed: " + (e && e.message ? e.message : e);
+    }
+  };
+
+  row.appendChild(button("List the tools", () =>
+    send("tools/list", { jsonrpc: "2.0", id: 1, method: "tools/list" })));
+  row.appendChild(button("Run the habitat model", () =>
+    send("call", { jsonrpc: "2.0", id: 2, method: "tools/call",
+      params: { name: "simulate_habitat_warming",
+                arguments: { delta_temp: 2.5, seed: 42 } } })));
+  row.appendChild(button("Read the guarantees", () =>
+    send("read", { jsonrpc: "2.0", id: 3, method: "resources/read",
+      params: { uri: "dreamon://contract" } })));
+  lp.appendChild(row);
+  lp.appendChild(outp);
+  live.appendChild(lp);
+  host.appendChild(live);
 }
