@@ -9,8 +9,10 @@ YCCE HackKumbh 2026 · Track SDG-02 · *Genetic Rescue of Endangered and Extinct
 [MCP server](docs/MCP_SERVER.md)
 
 > The hosted copy runs the **same handler and the same engines** as the local server - it is not
-> a cut-down build. Two things differ, both forced by serverless hosting: saved runs live in
-> `/tmp` and do not outlive the instance, and a function is cut off after a fixed number of
+> a cut-down build. Open **Saved analyses** and search for **Demo** to see the 74 bundled
+> runs (69 habitat, 4 crossing, 1 pipeline). These include repeated runs. The public pipeline
+> snapshot omits sequence-level tables and guide charts. New hosted runs live in
+> `/tmp` and do not outlive the instance. A function is cut off after a fixed number of
 > seconds, so **the first heavy run after the site has been idle can time out on the
 > genetic-rescue optimizer or the coupled pipeline - press Run again and it completes.** For an
 > unhurried demonstration, run it locally with `python server.py`.

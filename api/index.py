@@ -8,8 +8,7 @@ first cloning the repository.
 Two differences on the hosted copy, both forced by the platform and both stated
 on the page itself:
 
-* The filesystem is read only apart from /tmp, so saved runs go there and do not
-  outlive the function instance.
+* Bundled demo analyses survive cold starts. New runs in /tmp are temporary.
 * A serverless function is cut off after a fixed number of seconds. The lighter
   modules finish comfortably; the century-long population simulation and the
   coupled four-stage pipeline do not, and will time out. They are the reason the
@@ -28,7 +27,9 @@ sys.path.insert(0, str(ROOT))
 # The run store must live somewhere writable before server.py is imported.
 os.environ.setdefault("DREAMON_RUNS_DIR", "/tmp/dreamon-runs")
 
-from server import Handler as _LocalHandler  # noqa: E402
+from server import Handler as _LocalHandler, STORE  # noqa: E402
+
+STORE.load_demo(ROOT / "data" / "dashboard-demo.json.gz")
 
 # Vercel routes every request through this one function, so by the time the
 # handler runs, the path has been rewritten to /api/index/<original>. The local
