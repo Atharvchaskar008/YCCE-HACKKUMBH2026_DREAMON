@@ -16,7 +16,7 @@ import mimetypes
 import traceback
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, parse_qs
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -24,6 +24,10 @@ sys.path.insert(0, str(ROOT))
 from shared.envelope import (  # noqa: E402
     DEFAULT_SEED, SCHEMA_REQUEST, Timer, error, wrap, digest,
 )
+from features.inspector.species_adapter import load_species_catalogue  # noqa: E402
+from features.inspector.feature import inspect_and_simulate  # noqa: E402
+from features.inspector.copilot import ask_copilot, SUGGESTED_QUESTIONS  # noqa: E402
+from features.inspector.evidence import search_europe_pmc  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
@@ -237,9 +241,22 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- GET
     def do_GET(self):
-        path = unquote(urlparse(self.path).path)
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
         if path == "/":
             return self._file("web/index.html")
+        if path == "/api/species":
+            return self._send(200, load_species_catalogue())
+        if path == "/api/evidence":
+            qs = parse_qs(parsed.query)
+            q = (qs.get("query") or [""])[0]
+            limit = (qs.get("limit") or ["5"])[0]
+            try:
+                return self._send(200, search_europe_pmc(q, int(limit)))
+            except ValueError as e:
+                return self._fail(400, "invalid_input", str(e))
+        if path == "/api/copilot/questions":
+            return self._send(200, {"questions": SUGGESTED_QUESTIONS})
         if path == "/api/features":
             return self._send(200, {"features": [
                 {"id": k, **v, "panel": f"/features/{k}/panel.js",
@@ -283,6 +300,19 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/run":
             return self._run(body)
+        if path == "/api/inspect":
+            try:
+                return self._send(200, inspect_and_simulate(body))
+            except ValueError as e:
+                return self._fail(400, "invalid_input", str(e))
+        if path == "/api/copilot":
+            try:
+                ctx = body.get("assessment_context") or body.get("context") or {}
+                q = body.get("question", "")
+                arts = body.get("evidence_articles") or []
+                return self._send(200, ask_copilot(ctx, q, arts))
+            except ValueError as e:
+                return self._fail(400, "invalid_input", str(e))
         if path == "/api/ask":
             rid = body.get("run_id")
             run = STORE.get(rid)

@@ -11,6 +11,13 @@
   <nav class="nav">
     <div class="brand">DREAMON<small>SDG-02 prototype - YCCE HackKumbh 2026</small></div>
     <div>
+      <h3>Assessment View</h3>
+      <button class="nav-item" id="nav-inspector" type="button" aria-current="true">
+        Inspector &amp; Copilot
+        <span class="sub">DNA upload, simulation, AI copilot &amp; export</span>
+      </button>
+    </div>
+    <div>
       <h3>Modules</h3>
       <div id="nav-features"></div>
     </div>
@@ -23,25 +30,29 @@
     </div>
   </nav>
 
-  <div class="main">
+  <div class="main" id="main-layout">
     <section class="work" id="work">
-      <div class="banner" id="scope-banner">
-        <b>Computational conservation decision-support workbench.</b> Every figure is
-        computed locally and deterministically from the inputs shown - seeded, reproducible,
-        no network call and no API key. Alignment, off-target scoring and simulation are
-        real computation; the optional narration layer never produces a number. Open any
-        result's <b>Gates</b> and <b>Evidence</b> panels to audit how each figure was derived.
+      <div id="inspector-host"></div>
+      <div id="workbench-wrap" style="display:none">
+        <div class="banner" id="scope-banner">
+          <b>Computational conservation decision-support workbench.</b> Every figure is
+          computed locally and deterministically from the inputs shown - seeded, reproducible,
+          no network call and no API key. Alignment, off-target scoring and simulation are
+          real computation; the optional narration layer never produces a number. Open any
+          result's <b>Gates</b> and <b>Evidence</b> panels to audit how each figure was derived.
+        </div>
+        <div id="panel-host"></div>
+        <div id="result-host"></div>
       </div>
-      <div id="panel-host"></div>
-      <div id="result-host"></div>
     </section>
 
-    <aside class="drawer">
+    <aside class="drawer" id="drawer-panel">
       <h3 style="font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--text-secondary);margin:0 0 8px">Evidence</h3>
       <div id="drawer-body"><p class="tiny muted">Run a module to populate evidence.</p></div>
     </aside>
   </div>
 </div>
+<div id="print-report" class="print-only"></div>
 <script type="module" src="/web/app.js"></script>
 </body>
 </html>
