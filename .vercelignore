@@ -15,4 +15,3 @@ __pycache__/
 tests/
 evals/
 scripts/
-benchmark_results.json

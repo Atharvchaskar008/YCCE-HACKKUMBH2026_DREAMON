@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DREAMON - where could wildlife still live?</title>
+<title>DREAMON · Wildlife rescue dashboard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%230a646d'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23cce3fd'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%236aabf1'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23ffffff' opacity='.35'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,56 +14,34 @@
 <link rel="stylesheet" href="/web/styles.css">
 <link rel="stylesheet" href="/web/dashboard.css">
 <link rel="stylesheet" href="/web/components.css">
+<link rel="stylesheet" href="/web/workspace.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&amp;display=swap">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the dashboard</a>
 
 <div class="shell">
   <header class="topbar">
-    <button class="rail-toggle" id="rail-toggle" type="button"
-            aria-expanded="false" aria-controls="rail">Views</button>
+    <button id="rail-toggle" aria-expanded="false" aria-controls="rail">☰ Menu</button>
     <span class="topbar-brand">DREAMON</span>
-    <button class="ghost" id="theme-toggle" type="button">Dark</button>
+    <button id="theme-toggle">Dark</button>
   </header>
-
-  <nav class="rail" id="rail" aria-label="Views and saved runs">
-    <div class="brandblock">
-      <span class="brandmark">DREAMON</span>
-      <span class="brandsub">Conservation decision support. Everything on this screen is
-        computed on your own machine from the inputs shown.</span>
-    </div>
-
-    <button class="ghost railtheme" id="theme-toggle-rail" type="button">Dark</button>
-
-    <div class="railgroup">
-      <div id="nav-overview" role="group" aria-label="Overview"></div>
-    </div>
-
-    <div class="railgroup">
-      <h2 id="g-maps">Maps and tools</h2>
-      <div id="nav-maps" role="group" aria-labelledby="g-maps"></div>
-    </div>
-
-    <div class="railgroup">
-      <h2 id="g-sci">Science modules</h2>
-      <div id="nav-sci" role="group" aria-labelledby="g-sci"></div>
-    </div>
-
-    <div class="railgroup">
-      <h2 id="g-insp">Audit</h2>
-      <div id="nav-insp" role="group" aria-labelledby="g-insp"></div>
-    </div>
-
-    <div class="railgroup">
-      <h2 id="g-mcp">Agency integration</h2>
-      <div id="nav-mcp" role="group" aria-labelledby="g-mcp"></div>
-    </div>
-
-    <div class="railgroup railruns">
-      <h2 id="g-runs">History</h2>
-      <div id="nav-runs" role="group" aria-labelledby="g-runs">
-        <p class="tiny muted">No runs yet. Every run you make is saved here, unchanged.</p>
+  <button id="scrim" tabindex="-1" aria-label="Close menu"></button>
+  <nav class="rail" id="rail" aria-label="Study tools">
+    <div class="brand-zone">
+      <div class="wordmark">
+        <span class="logo"></span><span class="brand-copy">DREAMON <small>Wildlife rescue lab</small></span>
+        <button id="collapse" aria-label="Collapse sidebar" aria-expanded="true"></button>
       </div>
+      <div id="start-tools"></div>
+    </div>
+    <div class="rail-body">
+      <div id="tools"></div>
+      <section class="railgroup railruns"><h2>Recent analyses</h2><div id="nav-runs"></div></section>
+    </div>
+    <div class="rail-end">
+      <div id="settings-link"></div>
+      <button id="theme-toggle-rail" class="nav-item">Dark mode</button>
     </div>
   </nav>
 

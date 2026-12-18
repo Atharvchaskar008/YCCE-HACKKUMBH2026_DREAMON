@@ -155,6 +155,26 @@ TOOLS = [
         },
     },
     {
+        "name": "inspect_wildlife_crossings",
+        "feature": "critical_habitat",
+        "title": "Inspect critical habitat and wildlife crossings",
+        "description": (
+            "Find critical cells on a synthetic habitat map and compare connectivity "
+            "before and after a highway or wildlife crossing. Coordinates are zero-based."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "demo": {"type": "string", "enum": ["bridge", "alternatives", "continuous",
+                                                     "fragmented", "unknown"]},
+                "seed": {"type": "integer"},
+                **{name: {"type": "array", "items": {"type": "array", "minItems": 2,
+                          "maxItems": 2, "items": {"type": "integer", "minimum": 0}}}
+                   for name in ("highway", "crossings", "overpasses")},
+            },
+        },
+    },
+    {
         "name": "find_habitat_weaklinks",
         "feature": "weaklinks",
         "title": "Find the patches holding the habitat network together",

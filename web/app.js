@@ -36,9 +36,11 @@ const mval = (run, id) => { const m = metric(run, id); return m ? m.value : null
 /* Each view states its question in the user's words, not the model's. The
  * dials are the few inputs that carry the story; everything else stays in the
  * module's own form under Advanced settings. */
-const MAPS = ["habitat", "weaklinks", "corridors"];
+import { labels, buildRail, icon, parentView, runView, corridorViews, runList, dashboard, newAnalysis,
+  searchRuns, pageTitle, speciesView, benchmarks } from "./workspace.js";
 
 const VIEW = {
+  critical_habitat: { question: "Wildlife Corridors", cta: "Open map" },
   habitat: {
     question: "Where could wildlife still live?",
     lede: "Score every cell of a landscape for how well it suits a large mammal today, "
@@ -132,82 +134,23 @@ async function boot() {
   S.defaultSeed = info.default_seed;
   renderRail();
   await refreshRuns();
-  // The overview is the landing screen: it explains what this is before it
-  // asks anybody to run anything. A deep link still wins over it.
-  const start = "overview";
-  await selectView(start);
-}
-
-function navButton(f) {
-  const b = el("button", "nav-item");
-  b.type = "button";
-  b.appendChild(document.createTextNode(f.label));
-  b.appendChild(el("span", "sub", f.blurb));
-  b.dataset.view = f.id;
-  b.addEventListener("click", () => selectView(f.id));
-  return b;
+  await selectView("overview");
 }
 
 function renderRail() {
-  const maps = $("nav-maps"), sci = $("nav-sci"), insp = $("nav-insp");
-  const mcp = $("nav-mcp");
-  maps.replaceChildren(); sci.replaceChildren(); insp.replaceChildren();
-  if (mcp) mcp.replaceChildren();
-  for (const id of MAPS) {
-    const f = S.features.find((x) => x.id === id);
-    if (f) maps.appendChild(navButton(f));
-  }
-  for (const f of S.features) {
-    if (!MAPS.includes(f.id)) sci.appendChild(navButton(f));
-  }
-  insp.appendChild(navButton({
-    id: "inspector", label: "Inspector",
-    blurb: "Open any saved run, question it, export it.",
-  }));
-  insp.appendChild(navButton({
-    id: "browser", label: "Sequence browser",
-    blurb: "Read a sequence base by base, with composition and a copilot.",
-  }));
-  const ov = $("nav-overview");
-  if (ov) {
-    ov.replaceChildren();
-    ov.appendChild(navButton({
-      id: "overview", label: "Overview",
-      blurb: "What this is, what is loaded, and where to start.",
-    }));
-  }
-  (mcp || insp).appendChild(navButton({
-    id: "mcp", label: "MCP server",
-    blurb: "Connect an AI assistant to these modules. Live protocol console inside.",
-  }));
+  buildRail(selectView);
 }
 
 async function refreshRuns() {
   const { runs } = await api("/api/runs");
   S.runs = runs;
-  const host = $("nav-runs");
-  host.replaceChildren();
-  if (!runs.length) {
-    host.appendChild(el("p", "tiny muted",
-      "No runs yet. Every run you make is saved here, unchanged."));
-    return;
-  }
-  for (const r of runs.slice(0, 20)) {
-    const f = S.features.find((x) => x.id === r.feature);
-    const b = el("button", "nav-item");
-    b.type = "button";
-    b.appendChild(document.createTextNode(f ? f.label : r.feature));
-    b.appendChild(el("span", "sub", `${r.started_utc.slice(11, 16)} UTC, seed ${r.seed}`));
-    b.dataset.runId = r.run_id;
-    b.addEventListener("click", () => openRun(r.run_id));
-    host.appendChild(b);
-  }
+  runList($("nav-runs"), runs.slice(0, 10), openRun, true);
   markRail();
 }
 
 function markRail() {
   for (const b of document.querySelectorAll("[data-view]")) {
-    b.setAttribute("aria-current", String(b.dataset.view === S.view));
+    b.setAttribute("aria-current", String(b.dataset.view === parentView(S.view)));
   }
   for (const b of document.querySelectorAll("[data-run-id]")) {
     b.setAttribute("aria-current",
@@ -219,28 +162,64 @@ function markRail() {
 async function selectView(id) {
   S.view = id;
   S.current = null;
+  S.readInputs = S.renderResult = S.scenario = null;
   markRail();
   closeRailOnMobile();
-  const host = $("view");
-  host.replaceChildren();
-  if (id === "overview") return renderOverview(host);
-  if (id === "inspector") return renderInspector(host);
-  if (id === "browser") return renderBrowser(host);
-  if (id === "mcp") return renderMcp(host);
-  return renderFeatureView(host, id);
+  const host = el("div", "workspace-page");
+  $("view").replaceChildren(host);
+  $("main").focus({preventScroll: true});
+  try {
+    if (id === "overview") {
+      const [records, data] = await Promise.all([api("/data/iucn/status.json"), api("/api/benchmarks")]);
+      return dashboard(host, S.runs, records, data, selectView, openRun);
+    }
+    if (id === "new") return newAnalysis(host, selectView);
+    if (id === "history") {
+      await refreshRuns();
+      return searchRuns(host, S.runs, openRun);
+    }
+    if (id === "species") return speciesView(host, await api("/data/iucn/status.json"));
+    if (id === "benchmarks") return benchmarks(host, await api("/api/benchmarks"));
+    if (id === "settings") {
+      pageTitle(host, "Settings", "Choose your appearance or manage integrations.");
+      const box = el("div", "study-box");
+      box.append(el("h2", "", "Appearance"), button("Light mode", () => applyTheme("light")),
+        button("Dark mode", () => applyTheme("dark")), el("h2", "section-title", "Integrations"),
+        button("MCP Server", () => selectView("mcp")));
+      host.append(box);
+      return;
+    }
+    if (id === "inspector") return await renderInspector(host);
+    if (id === "browser") return await renderBrowser(host);
+    if (id === "mcp") return await renderMcp(host);
+    if (corridorViews.includes(id)) {
+      const tabs = el("div", "corridor-tabs");
+      for (const tab of corridorViews) {
+        const link = button(tab === "critical_habitat" ? "Highways & Crossings" : labels[tab],
+          () => selectView(tab), tab === id);
+        link.setAttribute("aria-pressed", String(tab === id));
+        tabs.append(link);
+      }
+      host.append(tabs);
+    }
+    return await renderFeatureView(host, id === "food" ? "habitat" : id);
+  } catch (e) {
+    const notice = el("div", "banner err", "Could not load this view. " + e.message);
+    notice.append(button("Retry", () => selectView(id)));
+    host.append(notice);
+  }
 }
 
 function viewHead(host, fid) {
   const m = meta(fid);
   const h = el("div", "viewhead");
-  if (m.simulated) {
+  if (m.simulated && fid !== "habitat") {
     const tag = el("span", "simlabel");
     tag.appendChild(el("b", null, "Simulated example"));
     tag.appendChild(document.createTextNode("not a survey of any real place"));
     h.appendChild(tag);
   }
-  h.appendChild(el("h1", null, m.question));
-  if (m.lede) h.appendChild(el("p", "lede", m.lede));
+  h.appendChild(el("h1", null, labels[S.view] || m.question));
   host.appendChild(h);
   return m;
 }
@@ -256,13 +235,14 @@ async function renderFeatureView(host, fid) {
     return;
   }
   const m = viewHead(host, fid);
+  if (S.view === "food") m.cta = "Calculate food supply";
 
   const controls = el("div", "controls");
   const dialHost = el("div", "dials");
   controls.appendChild(dialHost);
 
   const advanced = el("details", "adv");
-  advanced.appendChild(el("summary", null, "Advanced settings and full model inputs"));
+  advanced.appendChild(el("summary", null, "Model inputs"));
   const formHost = el("div", "grid2");
   advanced.appendChild(formHost);
 
@@ -272,7 +252,6 @@ async function renderFeatureView(host, fid) {
   const seedLabel = el("label", "f");
   const sp = el("span");
   sp.appendChild(el("b", null, "Seed"));
-  sp.appendChild(document.createTextNode(" - the same seed reproduces this run exactly"));
   seedLabel.appendChild(sp);
   const seedInput = el("input");
   seedInput.type = "number";
@@ -300,16 +279,17 @@ async function renderFeatureView(host, fid) {
     actions.appendChild(back);
   }
 
-  const repeat = button("Repeat the last run", () => repeatLast());
+  const repeat = button("Repeat last run", () => repeatLast());
   repeat.id = "repeat-btn";
-  repeat.disabled = !S.lastRequest;
+  repeat.disabled = S.lastRequest?.feature !== fid;
+  runBtn.disabled = true;
   actions.appendChild(repeat);
 
   controls.appendChild(actions);
   controls.appendChild(advanced);
   host.appendChild(controls);
 
-  const status = el("p", "runstatus", `Set the controls, then choose ${m.cta}.`);
+  const status = el("p", "runstatus");
   status.id = "run-status";
   host.appendChild(status);
 
@@ -320,13 +300,24 @@ async function renderFeatureView(host, fid) {
   // load the module's own form, then bind the plain-English dials to it
   try {
     const mod = await import(`/features/${fid}/panel.js`);
+    if (!host.isConnected) return;
     S.readInputs = mod.renderForm(formHost);
     await mountPresets(fid, formHost);
+    if (!host.isConnected) return;
     S.renderResult = mod.renderResult || null;
     S.scenario = mod.scenario || null;
     if (S.scenario) S.scenario.clear();
     buildDials(dialHost, formHost, m.dials || []);
+    if (fid === "habitat") {
+      const primary = el("div", "primary-fields");
+      const keys = S.view === "food" ? ["climate_source", "transfer_efficiency", "carbon_t_per_km2"]
+        : ["climate_source"];
+      for (const key of keys) primary.append(formHost.querySelector(`[name="${key}"]`).parentElement);
+      controls.prepend(primary);
+    }
+    runBtn.disabled = false;
   } catch (e) {
+    if (!host.isConnected) return;
     S.readInputs = null; S.renderResult = null; S.scenario = null;
     const b = el("div", "banner err");
     b.appendChild(el("b", null, "This module's controls did not load. "));
@@ -413,7 +404,7 @@ function setBusy(on, text) {
   for (const b of document.querySelectorAll(".actions .btn")) b.disabled = on;
   if (!on) {
     const rp = $("repeat-btn");
-    if (rp) rp.disabled = !S.lastRequest;
+    if (rp) rp.disabled = S.lastRequest?.feature !== (S.view === "food" ? "habitat" : S.view);
     const rm = $("remove-link"), rs = $("restore-link");
     if (rm) rm.disabled = !(S.current && worstLink(S.current));
     if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
@@ -433,19 +424,22 @@ function showError(msg) {
 }
 
 async function execute(fid) {
+  const destination = $("results");
   let payload = {};
   try {
     payload = S.readInputs ? await S.readInputs() : {};
   } catch (e) {
     return showError(e.message);
   }
+  if (!destination.isConnected) return;
+  if (S.view === "food") payload.focus = "food";
   const req = {
     schema: "dreamon.request.v1",
     feature: fid,
     seed: Number(S.seedInput && S.seedInput.value) || S.defaultSeed,
     payload,
   };
-  setBusy(true, "Computing on this machine. No network call is made.");
+  setBusy(true, "Running…");
   try {
     const result = await api("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -453,9 +447,11 @@ async function execute(fid) {
     });
     S.lastRequest = req;
     await refreshRuns();
-    setBusy(false, `Finished in ${result.duration_ms} ms. Saved as ${result.run_id}.`);
+    if (!destination.isConnected) return;
+    setBusy(false, `Saved · ${result.duration_ms} ms`);
     showResult(result);
   } catch (e) {
+    if (!destination.isConnected) return;
     setBusy(false);
     showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
   }
@@ -463,19 +459,20 @@ async function execute(fid) {
 
 async function repeatLast() {
   if (!S.lastRequest) return;
-  setBusy(true, "Repeating the last run with the same seed and the same inputs.");
+  const destination = $("results");
+  setBusy(true, "Repeating…");
   try {
     const result = await api("/api/run", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(S.lastRequest),
     });
     await refreshRuns();
+    if (!destination.isConnected) return;
     const same = S.current && result.inputs_digest === S.current.inputs_digest;
-    setBusy(false, `Repeated in ${result.duration_ms} ms. `
-      + (same ? `Inputs digest matches: ${result.inputs_digest}.`
-              : `Saved as ${result.run_id}.`));
+    setBusy(false, `Saved · ${result.duration_ms} ms` + (same ? " · Same inputs" : ""));
     showResult(result);
   } catch (e) {
+    if (!destination.isConnected) return;
     setBusy(false);
     showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
   }
@@ -508,13 +505,17 @@ async function restoreLinks() {
 
 /* ------------------------------------------------------------ the result */
 async function openRun(runId) {
+  const view = $("view").firstChild;
   const run = await api(`/api/runs/${runId}`);
+  if (!view.isConnected) return;
   if (S.view === "inspector") {
     S.inspectRunId = runId;
     return selectView("inspector");
   }
-  if (S.view !== run.feature) await selectView(run.feature);
+  await selectView(runView(run));
+  if (S.view !== runView(run)) return;
   showResult(run);
+  $("results")?.scrollIntoView({block:"start"});
 }
 
 function showResult(run) {
@@ -531,8 +532,37 @@ function showResult(run) {
     node.classList.add("rise", "rise-" + Math.min(i, 4));
     return node;
   };
-  host.appendChild(stagger(plainAnswer(run), 1));
-  host.appendChild(stagger(labBriefing(run), 2));
+  if (run.feature === "critical_habitat" && S.renderResult) {
+    S.renderResult(host, run, updated => {
+      if (!host.isConnected) return;
+      S.current = updated;
+      refreshRuns();
+    });
+    return;
+  }
+  if (run.feature === "habitat") {
+    const box = el("div", "study-box food-result");
+    const food = run.tables.find(t => t.id === "TR-T1");
+    box.append(el("h2", "", S.view === "food" ? labels.food : labels.habitat));
+    const source = run.citations.find(c => c.id === "HA-S1");
+    if (source) box.append(el("p", "muted", source.label + " · " + source.value));
+    if (food && S.view === "food") {
+      const wrap = el("div", "tablewrap");
+      dataTable(wrap, { columns: food.columns, rows: [...food.rows,
+        ["Carbon (Mt C)", mval(run, "HA-M14"), mval(run, "HA-M15"), carbonLoss(run)]] });
+      box.append(wrap);
+    }
+    const keys = S.view === "food" ? ["TR-M8", "HA-M8", "HA-M9"] : ["HA-M1", "HA-M2", "HA-M3"];
+    const summary = run.metrics.filter(m => keys.includes(m.id));
+    metricRow(box, summary);
+    const diffs = run.metrics.filter(m => m.id.startsWith("WC-"));
+    if (diffs.length) box.append(el("p", "", "WorldClim vs ERA5 · " +
+      diffs.map(m => m.value + " " + m.unit).join(" · ") + " mean absolute difference"));
+    const status = metric(run, "RL-M1");
+    if (status) box.append(el("p", "", status.label + " · " + status.value + " · " + status.note));
+    box.append(el("small", "muted", "Model estimates · Uncalibrated"));
+    host.append(box);
+  } else host.appendChild(stagger(plainAnswer(run), 1));
   const fig = labFigures(run);
   if (fig) host.appendChild(stagger(fig, 3));
 
@@ -540,14 +570,22 @@ function showResult(run) {
   const pair = (m.pair || [])
     .map((id) => (run.charts || []).find((c) => c.id === id))
     .filter(Boolean);
-  if (pair.length === 2) {
+  if (pair.length === 2 && S.view !== "food") {
     host.appendChild(stagger(mapPlate(pair, m.pairHead || ["Before", "After"]), 3));
   }
 
-  host.appendChild(stagger(evidence(run, pair), 4));
+  const details = evidence(run, S.view === "food" ? [] : pair);
+  if (run.feature === "habitat") details.append(plainAnswer(run));
+  details.append(labBriefing(run));
+  host.appendChild(stagger(details, 4));
   const rb = $("remove-link"), rs = $("restore-link");
   if (rb) rb.disabled = !worstLink(run);
   if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
+}
+
+function carbonLoss(run) {
+  const start = mval(run, "HA-M14"), end = mval(run, "HA-M15");
+  return start > 0 && typeof end === "number" ? fmt(100 * (start - end) / start) : "unknown";
 }
 
 /** One paragraph, in the words a non-specialist uses. Numbers come from the run. */
@@ -575,7 +613,7 @@ function plainAnswer(run) {
   dl.id = "export-link";
   dl.setAttribute("download", `${run.run_id}.json`);
   row.appendChild(dl);
-  row.appendChild(button("Question this run in the Inspector", () => {
+  row.appendChild(button("Ask DREAMON", () => {
     S.inspectRunId = run.run_id;
     selectView("inspector");
   }));
@@ -777,11 +815,7 @@ document.addEventListener("dreamon:cite", (e) => {
 /* --------------------------------------------------------- the Inspector */
 async function renderInspector(host) {
   const h = el("div", "viewhead");
-  h.appendChild(el("h1", null, "Question a saved run"));
-  h.appendChild(el("p", "lede",
-    "Pick any run this machine has saved and ask it a question. Answers are retrieved word by "
-    + "word from that run's own measured facts. There is no language model and no API key "
-    + "behind this box, and nothing is inferred beyond what was computed."));
+  h.appendChild(el("h1", null, "Ask DREAMON"));
   host.appendChild(h);
 
   await refreshRuns();
@@ -789,7 +823,8 @@ async function renderInspector(host) {
     const b = el("div", "banner");
     b.appendChild(el("b", null, "No saved runs yet. "));
     b.appendChild(document.createTextNode(
-      "Open Habitat map, choose Run comparison, then come back here."));
+      "Start an analysis to ask questions."));
+    b.append(button("New Analysis", () => selectView("new")));
     host.appendChild(b);
     return;
   }
@@ -798,13 +833,11 @@ async function renderInspector(host) {
   const lab = el("label", "f");
   const sp = el("span");
   sp.appendChild(el("b", null, "Which run"));
-  sp.appendChild(document.createTextNode(" - saved runs are never altered once written"));
   lab.appendChild(sp);
   const sel = el("select");
   sel.id = "inspect-run";
   for (const r of S.runs) {
-    const f = S.features.find((x) => x.id === r.feature);
-    const o = el("option", null, `${f ? f.label : r.feature} - `
+    const o = el("option", null, `${labels[runView(r)] || r.feature} - `
       + `${r.started_utc.slice(0, 16).replace("T", " ")} UTC - seed ${r.seed}`);
     o.value = r.run_id;
     sel.appendChild(o);
@@ -825,13 +858,13 @@ async function renderInspector(host) {
     S.current = run;
     markRail();
     body.replaceChildren();
+    body.appendChild(questionBox(run));
     body.appendChild(plainAnswer(run));
     const m = meta(run.feature);
     const pair = (m.pair || [])
       .map((id) => (run.charts || []).find((c) => c.id === id))
       .filter(Boolean);
     if (pair.length === 2) body.appendChild(mapPlate(pair, m.pairHead || ["Before", "After"]));
-    body.appendChild(questionBox(run));
     body.appendChild(evidence(run, pair));
   };
   sel.addEventListener("change", load);
@@ -845,7 +878,7 @@ function questionBox(run) {
   ta.rows = 2;
   ta.id = "question";
   ta.setAttribute("aria-label", "Your question about this run");
-  ta.placeholder = "for example: how much habitat is lost, what is unknown, which sources";
+  ta.placeholder = "Ask about this result…";
   c.appendChild(ta);
   const out = el("div");
   out.id = "answer-out";
@@ -891,45 +924,61 @@ function questionBox(run) {
 }
 
 /* ------------------------------------------------------- chrome and theme */
+const mobile = window.matchMedia("(max-width: 860px)");
+function drawer(open) {
+  $("rail").classList.toggle("open", open);
+  $("rail-toggle").setAttribute("aria-expanded", String(open));
+  $("scrim").classList.toggle("visible", open);
+  $("main").inert = open;
+  if (open) $("collapse").focus();
+  else if (mobile.matches) $("rail-toggle").focus();
+}
 function closeRailOnMobile() {
-  const rail = $("rail"), t = $("rail-toggle");
-  if (window.matchMedia("(max-width: 860px)").matches) {
-    rail.classList.remove("open");
-    t.setAttribute("aria-expanded", "false");
-  }
+  if (mobile.matches) drawer(false);
   window.scrollTo(0, 0);
 }
-
-$("rail-toggle").addEventListener("click", () => {
-  const rail = $("rail"), t = $("rail-toggle");
-  t.setAttribute("aria-expanded", String(rail.classList.toggle("open")));
+function collapseRail(compact) {
+  document.querySelector(".shell").classList.toggle("compact", compact);
+  const b = $("collapse");
+  b.title = mobile.matches ? "Close menu" : compact ? "Expand sidebar" : "Collapse sidebar";
+  b.setAttribute("aria-label", b.title);
+  b.setAttribute("aria-expanded", String(mobile.matches || !compact));
+}
+$("collapse").onclick = () => {
+  if (mobile.matches) return drawer(false);
+  const compact = !document.querySelector(".shell").classList.contains("compact");
+  collapseRail(compact);
+  try { localStorage.setItem("dreamon-compact", String(compact)); } catch {}
+};
+$("rail-toggle").onclick = () => drawer(!$("rail").classList.contains("open"));
+$("scrim").onclick = () => drawer(false);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && mobile.matches) drawer(false);
 });
-
+mobile.onchange = () => {
+  drawer(false);
+  collapseRail(document.querySelector(".shell").classList.contains("compact"));
+};
 function applyTheme(next) {
   document.documentElement.setAttribute("data-theme", next);
   const label = next === "dark" ? "Light" : "Dark";
-  for (const id of ["theme-toggle", "theme-toggle-rail"]) {
-    const b = $(id);
-    if (b) b.textContent = label;
-  }
-  try { localStorage.setItem("dreamon-theme", next); } catch (e) { /* private window */ }
+  $("theme-toggle").textContent = label;
+  const b = $("theme-toggle-rail");
+  b.replaceChildren(icon("moon"), el("span", "", label + " mode"));
+  b.title = label + " mode";
+  b.setAttribute("aria-label", b.title);
+  try { localStorage.setItem("dreamon-theme", next); } catch {}
 }
 for (const id of ["theme-toggle", "theme-toggle-rail"]) {
-  $(id).addEventListener("click", () => {
-    applyTheme(document.documentElement.getAttribute("data-theme") === "dark"
-      ? "light" : "dark");
-  });
+  $(id).onclick = () => applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
 }
+let savedTheme, compact;
 try {
-  const saved = localStorage.getItem("dreamon-theme");
-  if (saved) applyTheme(saved);
-  else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-    for (const id of ["theme-toggle", "theme-toggle-rail"]) {
-      const b = $(id);
-      if (b) b.textContent = "Light";
-    }
-  }
-} catch (e) { /* storage unavailable; the media query still themes the page */ }
+  savedTheme = localStorage.getItem("dreamon-theme");
+  compact = localStorage.getItem("dreamon-compact");
+} catch {}
+collapseRail(compact === "true");
+applyTheme(savedTheme || "light");
 
 boot().catch((e) => {
   const host = $("view");
@@ -1457,12 +1506,7 @@ async function renderBrowser(host) {
   host.replaceChildren();
 
   const head = el("div", "viewhead");
-  head.appendChild(el("h1", null, "Read the sequence itself"));
-  head.appendChild(el("p", "lede",
-    "Upload a DNA file, or pick a cached one, and read it base by base. "
-    + "The composition figures are exact measurements of the file you gave it, "
-    + "including how much of it is unreadable \u2014 which is the number to check "
-    + "before drawing any conclusion from real sequence data."));
+  head.appendChild(el("h1", null, "Genome Browser"));
   host.appendChild(head);
 
   const mountPoint = el("div");
@@ -1489,162 +1533,4 @@ async function renderBrowser(host) {
       + ". Every other view is unaffected."));
     mountPoint.appendChild(b);
   }
-}
-
-
-/* ------------------------------------------------------------------ *
- * Overview — the bento landing screen.
- *
- * The cards are deliberately unequal in size because the things on them
- * are unequal in importance: one starts the whole coupled pipeline, a
- * few report standing figures, the rest are doors into single labs.
- *
- * Every figure here is read from the running server, never hardcoded.
- * A dashboard that prints a number it did not measure is exactly the
- * failure this project exists to avoid, and a stale "181 tests" baked
- * into the markup would be that failure in miniature.
- * ------------------------------------------------------------------ */
-
-function bentoCard(cls, build, onClick) {
-  const node = el(onClick ? "button" : "div", "bento-card " + (cls || ""));
-  if (onClick) {
-    node.type = "button";
-    node.addEventListener("click", onClick);
-  }
-  build(node);
-  return node;
-}
-
-function statCard(label, value, unit, sub, cls) {
-  return bentoCard(cls || "bento-third", (c) => {
-    c.appendChild(el("span", "bento-eyebrow", label));
-    const v = el("div", "bento-stat");
-    v.appendChild(document.createTextNode(value));
-    if (unit) v.appendChild(el("span", "unit", unit));
-    c.appendChild(v);
-    if (sub) c.appendChild(el("p", "bento-sub", sub));
-  });
-}
-
-async function renderOverview(host) {
-  host.replaceChildren();
-
-  const head = el("div", "viewhead");
-  head.appendChild(el("h1", null, "A virtual laboratory for saving endangered species"));
-  head.appendChild(el("p", "lede",
-    "It reads real DNA and real map data, and works out which small population is "
-    + "about to die out, what is genetically wrong with it, and which rescue plan "
-    + "actually works. Every figure on every screen is computed on this machine "
-    + "from the inputs shown."));
-  host.appendChild(head);
-
-  const grid = el("div", "bento rise");
-  host.appendChild(grid);
-
-  // ---- hero: the one action that matters
-  grid.appendChild(bentoCard("bento-hero", (c) => {
-    c.appendChild(el("span", "bento-eyebrow", "Start here"));
-    c.appendChild(el("h2", "bento-title", "Run the whole chain, one click"));
-    c.appendChild(el("p", "bento-body",
-      "Genomics hands its findings to the CRISPR safety audit, which hands them to "
-      + "the habitat model under a warmer climate, which sets the carrying capacity "
-      + "the population simulation runs inside. Genetics tools and habitat tools both "
-      + "exist; they do not talk to each other. The coupling is the point."));
-    const f = el("div", "bento-foot");
-    f.appendChild(el("span", null, "Coupled workbench"));
-    f.appendChild(el("span", "bento-go", "->"));
-    c.appendChild(f);
-  }, () => selectView("pipeline")));
-
-  // ---- standing figures, read from the server
-  const stats = el("div", "bento-card bento-third");
-  stats.appendChild(el("span", "bento-eyebrow", "Loaded"));
-  stats.appendChild(el("div", "bento-stat", String(S.features.length)));
-  stats.appendChild(el("p", "bento-sub", "science modules registered and built"));
-  grid.appendChild(stats);
-
-  const runs = statCard("Saved runs", String(S.runs.length), "",
-    "Immutable once written. Every figure traces back to the run that produced it.");
-  grid.appendChild(runs);
-
-  // ---- real data provenance
-  grid.appendChild(bentoCard("bento-half bento-accent", (c) => {
-    c.appendChild(el("span", "bento-eyebrow", "The data is real, and checkable"));
-    c.appendChild(el("h2", "bento-title", "Ensembl orthologs, GBIF occurrences, ERA5 climate"));
-    c.appendChild(el("p", "bento-body",
-      "TRPV3 for Amur tiger, African lion and domestic cat, each verified by "
-      + "translating our assembly and matching it against the protein Ensembl "
-      + "publishes separately \u2014 100%, zero mismatches. The landscape is 2,117 real "
-      + "tiger records on Copernicus elevation and ERA5 2023 weather."));
-    const f = el("div", "bento-foot");
-    f.appendChild(el("span", null, "Compare two genes"));
-    f.appendChild(el("span", "bento-go", "->"));
-    c.appendChild(f);
-  }, () => selectView("genomics")));
-
-  // ---- agency integration
-  grid.appendChild(bentoCard("bento-half", (c) => {
-    c.appendChild(el("span", "bento-eyebrow", "Agency integration"));
-    c.appendChild(el("h2", "bento-title", "An assistant can call these modules directly"));
-    c.appendChild(el("p", "bento-body",
-      "A department asks in ordinary language and Python answers with the "
-      + "arithmetic. The assistant chooses what to ask; it never computes a figure, "
-      + "so it cannot invent one. There is a live protocol console inside."));
-    const f = el("div", "bento-foot");
-    f.appendChild(el("span", null, "MCP server"));
-    f.appendChild(el("span", "bento-go", "->"));
-    c.appendChild(f);
-  }, () => selectView("mcp")));
-
-  // ---- every lab, as its own door
-  const labsHead = el("h2", "sec-h", "The laboratories");
-  host.appendChild(labsHead);
-  const labs = el("div", "bento");
-  host.appendChild(labs);
-
-  const QUESTION = {
-    pipeline:  "Does this rescue plan work, start to finish?",
-    genomics:  "What is genetically different between the endangered animal and a healthy relative?",
-    crispr:    "If someone proposed a genetic repair, where could it cut by mistake?",
-    population:"Which rescue plan leaves the most animals alive in 100 years?",
-    habitat:   "Where could this species still live, now and after warming?",
-    weaklinks: "Which single patch, if lost, splits the network in two?",
-    corridors: "What is the cheapest land to restore to reconnect two forests?",
-  };
-
-  for (const f of S.features) {
-    labs.appendChild(bentoCard("bento-third", (c) => {
-      c.appendChild(el("span", "bento-eyebrow", f.id));
-      c.appendChild(el("h3", "bento-title", f.label));
-      c.appendChild(el("p", "bento-body", QUESTION[f.id] || f.blurb || ""));
-      const ft = el("div", "bento-foot");
-      ft.appendChild(el("span", null, "Open"));
-      ft.appendChild(el("span", "bento-go", "->"));
-      c.appendChild(ft);
-    }, () => selectView(f.id)));
-  }
-
-  labs.appendChild(bentoCard("bento-third", (c) => {
-    c.appendChild(el("span", "bento-eyebrow", "browser"));
-    c.appendChild(el("h3", "bento-title", "Sequence browser"));
-    c.appendChild(el("p", "bento-body",
-      "Read a sequence base by base, with its composition and how much of it is "
-      + "unreadable \u2014 the number to check before drawing any conclusion."));
-    const ft = el("div", "bento-foot");
-    ft.appendChild(el("span", null, "Open"));
-    ft.appendChild(el("span", "bento-go", "->"));
-    c.appendChild(ft);
-  }, () => selectView("browser")));
-
-  // ---- the honest footer. This belongs on the landing screen, not buried.
-  const note = el("div", "banner");
-  note.style.marginTop = "var(--s-6)";
-  note.appendChild(el("b", null, "What this does not claim. "));
-  note.appendChild(document.createTextNode(
-    "This is a prototype for exploring scenarios, not a validated predictor. The "
-    + "CRISPR module is a safety audit and never an instruction to perform an edit; "
-    + "its scores rank guides against each other and are not calibrated to "
-    + "experimental cutting. A value shown as \u201cunknown\u201d is genuinely unmeasured "
-    + "and is never counted as zero."));
-  host.appendChild(note);
 }
