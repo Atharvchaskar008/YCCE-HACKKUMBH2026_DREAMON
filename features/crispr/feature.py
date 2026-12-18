@@ -11,6 +11,7 @@ the published *form* of Doench-style on-target and CFD/MIT-style specificity
 models, with every weight declared in the citations. They are NOT the published
 trained lookup tables and must not be quoted as Doench Rule Set 2 or CFD proper.
 """
+from shared.decision import citation as _threshold_citation, summarise, verdict
 from shared.eligibility import Criteria
 import json
 import re
@@ -479,11 +480,57 @@ def run(payload: dict) -> dict:
 
     audit.record("CR-reviewed", passed=len(report))
     audit.record("CR-high", removed=len(high))
+    # ---- verdicts against the guide-design criteria
+    #
+    # A guide is judged on the distance to its NEAREST unintended match, not on
+    # an aggregate score. An aggregate discounts mismatches far from the PAM,
+    # which is where the planted decoys hid theirs - that is how a decoy once
+    # scored as safe here. The nearest-match distance cannot be averaged away.
+    nearest = min((h["mismatches"] for r in chosen for h in r.get("hits", [])),
+                  default="unknown")
+    if nearest == "unknown" and chosen:
+        # No off-target found at all within the scanned budget. That is not the
+        # same as a guide whose nearest match sits at the budget's edge, so it
+        # is reported as the budget rather than as a measured distance.
+        nearest = max_mm + 1
+
+    verdicts = [
+        verdict("guide_min_mismatch", nearest),
+        verdict("guide_specificity", spec),
+    ]
+    for v in verdicts:
+        v["arm"] = f"minimal multiplex set ({len(chosen)} guides)"
+    # The chosen set is what SURVIVED the audit, so judging only that reads as
+    # "nothing was wrong" on a run where dangerous guides were caught and
+    # dropped. Saying what the audit removed is the more useful half of the
+    # answer, and it is the half a reader would otherwise never see.
+    verdict_line = summarise(verdicts)
+    if high:
+        verdict_line += (
+            f" The audit rejected {len(high)} of {len(report)} candidate guides "
+            f"for off-target risk before this set was chosen, so the criteria "
+            f"above describe the guides that survived, not the guides we "
+            f"started with.")
+    else:
+        verdict_line += (f" No candidate was rejected: all {len(report)} guides "
+                         f"evaluated cleared the off-target audit.")
+
+    tables = list(tables) + [{
+        "id": "CR-T5", "label": "Verdict against guide-design criteria",
+        "columns": ["criterion", "applies to", "measured", "required",
+                    "verdict", "source"],
+        "rows": [[v["label"], v.get("arm", ""), v["measured"],
+                  f"{v['op']} {v['threshold']}", v["verdict"], v["source"]]
+                 for v in verdicts],
+    }]
+
     return {
         "eligibility": audit.report(),
+        "verdicts": verdicts,
+        "verdict_summary": verdict_line,
         "title": "Multiplex CRISPR safety designer",
         "headline": headline,
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
+        "metrics": metrics, "tables": tables, "charts": charts, "citations": ([_threshold_citation(k, f"CR-D{i}") for i, k in enumerate(("guide_min_mismatch", "guide_specificity"), start=1)] + cites) + audit.citations(),
         "assumptions": [
             "On-target and specificity scores are declared-weight reimplementations of the "
             "published model FORM, not the published trained tables (see CR-S4, CR-S5).",

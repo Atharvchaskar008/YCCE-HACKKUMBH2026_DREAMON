@@ -13,6 +13,7 @@ RNG streams:
 Neutral drift is validated against the analytical Wright-Fisher expectation
 He(t) = He(0) * (1 - 1/(2*Ne))^t.
 """
+from shared.decision import citation as _threshold_citation, summarise, verdict
 from shared.eligibility import Criteria
 import math
 import statistics
@@ -247,6 +248,7 @@ def _simulate(cfg, arm, rep):
         he_series.append(_expected_he(geno, n_alleles))
         f_series.append(float(np.mean(np.diag(kin) * 2.0 - 1.0)))
 
+
     return {
         "census": census, "he": he_series, "f": f_series,
         "extinct_at": extinct_at, "final_n": census[-1],
@@ -318,6 +320,20 @@ def run(payload: dict) -> dict:
                               for c in realised
                               if _effective_size(c, cfg["sex_ratio"]) > 0)
           if realised else _effective_size(cfg["carrying_capacity"], cfg["sex_ratio"]))
+    def _realised_ne(arm):
+        """Harmonic-mean Ne over the generations this arm actually realised.
+
+        The harmonic mean is the right average here, not the arithmetic one: a
+        single bottleneck generation dominates how much variation is lost, and
+        the harmonic mean is what reflects that.
+        """
+        series = [c for c in results[arm]["census_series"] if c > 1]
+        sizes = [_effective_size(c, cfg["sex_ratio"]) for c in series]
+        sizes = [v for v in sizes if v > 0]
+        if not sizes:
+            return "unknown"
+        return round(len(sizes) / sum(1.0 / v for v in sizes), 2)
+
     wf = [round(1.0 * (1.0 - 1.0 / (2.0 * ne)) ** t, 4) for t in range(g + 1)]
     sim_rel = [round(v / A["he_series"][0], 4) if A["he_series"][0] else 0.0
                for v in A["he_series"]]
@@ -501,11 +517,58 @@ def run(payload: dict) -> dict:
                                 for k in ARMS]}]},
     ]
 
+
+    # ---- verdicts against published thresholds
+    #
+    # Judged on Arm C, the recommended plan, with Arm A beside it so a reader
+    # can see what doing nothing costs. A number without a line to compare it
+    # against is not decision support, and the lines here are published ones -
+    # see shared/decision.py for the source of each.
+    best, base = "C", "A"
+    he0 = A["he_series"][0] if A["he_series"] else 0.0
+    def _retention(arm):
+        r = results[arm]
+        if r["none_left"] or not he0:
+            return "unknown"
+        return round(r["he"] / he0, 4)
+
+    verdicts = [
+        verdict("ne_short_term", _realised_ne(best)),
+        verdict("ne_long_term", _realised_ne(best)),
+        verdict("inbreeding_f", results[best]["f"]),
+        verdict("he_retention", _retention(best)),
+    ]
+    for v in verdicts:
+        v["arm"] = f"Arm {best} (pairing + rescue)"
+    baseline = [dict(verdict("inbreeding_f", results[base]["f"]),
+                     arm=f"Arm {base} (random mating)"),
+                dict(verdict("he_retention", _retention(base)),
+                     arm=f"Arm {base} (random mating)")]
+    verdicts += baseline
+    verdict_line = summarise(verdicts[:4])
+
+    # Surfaced as a table as well as a key, because tables already render in
+    # the existing interface and a new envelope key does not. The data is the
+    # same list either way.
+    tables = list(tables) + [{
+        "id": "PO-T9", "label": "Verdict against published criteria",
+        "columns": ["criterion", "arm", "measured", "required", "verdict", "source"],
+        "rows": [[v["label"], v.get("arm", ""), v["measured"],
+                  f"{v['op']} {v['threshold']}", v["verdict"], v["source"]]
+                 for v in verdicts],
+    }]
+
     return {
         "eligibility": audit.report(),
+        "verdicts": verdicts,
+        "verdict_summary": verdict_line,
         "title": "Population genetic-rescue optimizer - four arms",
         "headline": headline,
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
+        "metrics": metrics, "tables": tables, "charts": charts,
+        "citations": (cites + audit.citations()
+                      + [_threshold_citation(k, f"PO-D{i}") for i, k in enumerate(
+                          ("ne_short_term", "ne_long_term", "inbreeding_f",
+                           "he_retention"), start=1)]),
         "assumptions": [
             "Non-overlapping generations; no age or stage structure.",
             f"Inbreeding depression is {cfg['inbreeding_depression']} lethal equivalents, a "
