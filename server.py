@@ -48,11 +48,19 @@ FEATURES = {
         "blurb": "12 founders, 50-100 generations, four paired arms.",
     },
     "habitat": {
-        "label": "Ecological digital twin",
-        "blurb": "HSI grids, fragmentation, trophic carbon, K under +2.5 C.",
+        "label": "Habitat map",
+        "blurb": "Where could wildlife still live, now and under a warmer, drier climate?",
+    },
+    "weaklinks": {
+        "label": "Find weak links",
+        "blurb": "The single places holding the habitat network together.",
+    },
+    "corridors": {
+        "label": "Reconnect habitats",
+        "blurb": "The cheapest compatible ground to restore so separated patches join up.",
     },
 }
-DEFAULT_FEATURE = "pipeline"
+DEFAULT_FEATURE = "habitat"
 
 # Static files we are willing to serve, by prefix.
 STATIC_PREFIXES = ("web/", "features/", "data/")

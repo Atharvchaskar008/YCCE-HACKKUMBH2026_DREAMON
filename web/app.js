@@ -1,18 +1,23 @@
 /**
- * DREAMON shell: navigation, active run, saved immutable runs, one-click repeat,
- * export, evidence drawer, and a question box restricted to the selected run.
- * Lead-owned.
+ * DREAMON dashboard shell.
+ *
+ * One accessible dashboard over every view: the three habitat tools, the four
+ * science modules and the Inspector all use the same rail, the same run button
+ * and the same evidence disclosure. Plain English is shown first; every
+ * technical figure stays available behind "Show evidence".
  */
 import { el, button } from "./shared/ui.js";
 import { metricRow, dataTable, bulletList, citeLink } from "./shared/render.js";
-import { drawChart } from "./shared/charts.js";
-
-const S = {
-  features: [], activeFeature: null, readInputs: null,
-  runs: [], current: null, defaultSeed: 20260101, lastRequest: null,
-};
+import { drawChart, SEQ } from "./shared/charts.js";
 
 const $ = (id) => document.getElementById(id);
+
+const S = {
+  features: [], view: null, readInputs: null, renderResult: null, scenario: null,
+  runs: [], current: null, defaultSeed: 20260101, lastRequest: null, busy: false,
+  seedInput: null, inspectRunId: null,
+};
+
 const api = async (path, opts) => {
   const r = await fetch(path, opts);
   const body = await r.json().catch(() => ({ message: `HTTP ${r.status}` }));
@@ -20,29 +25,139 @@ const api = async (path, opts) => {
   return body;
 };
 
-/* ------------------------------------------------------------------ boot */
+const fmt = (n) => (typeof n === "number"
+  ? n.toLocaleString("en-GB", { maximumFractionDigits: 2 })
+  : String(n));
+const metric = (run, id) => (run.metrics || []).find((m) => m.id === id);
+const mval = (run, id) => { const m = metric(run, id); return m ? m.value : null; };
+
+/* --------------------------------------------------------------- views */
+/* Each view states its question in the user's words, not the model's. The
+ * dials are the few inputs that carry the story; everything else stays in the
+ * module's own form under Advanced settings. */
+const MAPS = ["habitat", "weaklinks", "corridors"];
+
+const VIEW = {
+  habitat: {
+    question: "Where could wildlife still live?",
+    lede: "Score every cell of a landscape for how well it suits a large mammal today, "
+        + "then score it again under a warmer and drier climate, and compare the two maps "
+        + "cell by cell.",
+    cta: "Run comparison",
+    simulated: true,
+    dials: [
+      { key: "warming_c", label: "Warmer by", min: 0, max: 6, step: 0.1, unit: " \u00b0C",
+        help: "Degrees added to every cell in the after map. The Paris Agreement aims to "
+            + "hold warming well below 2 \u00b0C; current policy tracks nearer 2.7 \u00b0C." },
+      { key: "precip_change_pct", label: "Rainfall change", min: -60, max: 40, step: 1,
+        unit: " %",
+        help: "Percentage change in yearly rainfall in the after map. Below the rainfall "
+            + "floor a cell scores zero however good its temperature is." },
+    ],
+    pair: ["HA-C1", "HA-C2"],
+    pairHead: ["Before", "After"],
+  },
+  weaklinks: {
+    question: "Which places hold the habitat together?",
+    lede: "Delete each suitable cell in turn and see whether its patch falls apart. The cells "
+        + "that split a patch on their own are the ones a single road or fire could cut, and "
+        + "the ones where protection buys the most connection.",
+    cta: "Find weak links",
+    simulated: true,
+    dials: [
+      { key: "suitable_threshold", label: "Counts as habitat at", min: 0.2, max: 0.9,
+        step: 0.01, unit: "",
+        help: "A cell joins the network at or above this suitability score. Raise it and the "
+            + "network splits into more, smaller patches." },
+      { key: "unsurveyed_pct", label: "Never surveyed", min: 0, max: 40, step: 1, unit: " %",
+        help: "Share of cells left unknown. Unknown cells are drawn hatched, treated as "
+            + "barriers, and never counted as habitat or as loss." },
+    ],
+    pair: ["WL-C1", "WL-C2"],
+    pairHead: ["Habitat now", "Weak links"],
+    scenarioUI: true,
+  },
+  corridors: {
+    question: "How do we reconnect what is left?",
+    lede: "Search for the cheapest strips of land that would join separated patches into one, "
+        + "and only offer a route when every cell on it is already close enough to habitat for "
+        + "restoration to be plausible.",
+    cta: "Plan corridors",
+    simulated: true,
+    dials: [
+      { key: "corridor_min_hsi", label: "Compatibility floor", min: 0, max: 0.5, step: 0.01,
+        unit: "",
+        help: "Every cell on an offered corridor must already score at least this. Lower it "
+            + "and the tool will propose corridors across more hostile ground." },
+      { key: "max_corridors", label: "Corridors to plan", min: 1, max: 8, step: 1, unit: "" },
+    ],
+    pair: ["CO-C1", "CO-C2"],
+    pairHead: ["Habitat now", "After restoring the corridors"],
+  },
+  pipeline: {
+    question: "Can one click run the whole chain?",
+    lede: "Genomics, then CRISPR safety, then the habitat twin under warming, then the "
+        + "population model, each stage handing its measured output to the next.",
+    cta: "Run the chain",
+  },
+  genomics: {
+    question: "What changed between the two genomes?",
+    lede: "Align two orthologous sequences, scan the codons, and separate the changes that "
+        + "alter a protein from the ones that do not.",
+    cta: "Compare sequences",
+  },
+  crispr: {
+    question: "Is this edit safe enough to try?",
+    lede: "Find the usable PAM sites, score the on-target cut, then audit the whole supplied "
+        + "genome for places the guide could cut by mistake.",
+    cta: "Audit this guide",
+  },
+  population: {
+    question: "Would bringing in new founders help?",
+    lede: "Run a founder population forward over generations under paired arms, so the rescue "
+        + "arm is compared against doing nothing on the same seed.",
+    cta: "Run the simulation",
+  },
+};
+
+const FALLBACK = { question: "Run this module", lede: "", cta: "Run" };
+const meta = (fid) => Object.assign({}, FALLBACK, VIEW[fid] || {});
+
+/* ----------------------------------------------------------------- boot */
 async function boot() {
   const info = await api("/api/features");
   S.features = info.features;
   S.defaultSeed = info.default_seed;
-  S.defaultFeature = info.default_feature || (info.features[0] || {}).id;
-  renderFeatureNav();
+  renderRail();
   await refreshRuns();
-  if (S.features.length) selectFeature(S.defaultFeature);
+  const start = VIEW[info.default_feature] ? info.default_feature : "habitat";
+  await selectView(start);
 }
 
-function renderFeatureNav() {
-  const host = $("nav-features");
-  host.replaceChildren();
-  for (const f of S.features) {
-    const b = el("button", "nav-item");
-    b.type = "button";
-    b.appendChild(document.createTextNode(f.label));
-    b.appendChild(el("span", "sub", f.blurb));
-    b.addEventListener("click", () => selectFeature(f.id));
-    b.dataset.feature = f.id;
-    host.appendChild(b);
+function navButton(f) {
+  const b = el("button", "nav-item");
+  b.type = "button";
+  b.appendChild(document.createTextNode(f.label));
+  b.appendChild(el("span", "sub", f.blurb));
+  b.dataset.view = f.id;
+  b.addEventListener("click", () => selectView(f.id));
+  return b;
+}
+
+function renderRail() {
+  const maps = $("nav-maps"), sci = $("nav-sci"), insp = $("nav-insp");
+  maps.replaceChildren(); sci.replaceChildren(); insp.replaceChildren();
+  for (const id of MAPS) {
+    const f = S.features.find((x) => x.id === id);
+    if (f) maps.appendChild(navButton(f));
   }
+  for (const f of S.features) {
+    if (!MAPS.includes(f.id)) sci.appendChild(navButton(f));
+  }
+  insp.appendChild(navButton({
+    id: "inspector", label: "Inspector",
+    blurb: "Open any saved run, question it, export it.",
+  }));
 }
 
 async function refreshRuns() {
@@ -51,256 +166,571 @@ async function refreshRuns() {
   const host = $("nav-runs");
   host.replaceChildren();
   if (!runs.length) {
-    host.appendChild(el("p", "tiny muted", "No runs yet."));
+    host.appendChild(el("p", "tiny muted",
+      "No runs yet. Every run you make is saved here, unchanged."));
     return;
   }
-  for (const r of runs.slice(0, 24)) {
+  for (const r of runs.slice(0, 20)) {
+    const f = S.features.find((x) => x.id === r.feature);
     const b = el("button", "nav-item");
     b.type = "button";
-    b.appendChild(document.createTextNode(r.feature));
-    b.appendChild(el("span", "sub", `${r.started_utc.slice(11, 19)} UTC - seed ${r.seed}`));
+    b.appendChild(document.createTextNode(f ? f.label : r.feature));
+    b.appendChild(el("span", "sub", `${r.started_utc.slice(11, 16)} UTC, seed ${r.seed}`));
     b.dataset.runId = r.run_id;
     b.addEventListener("click", () => openRun(r.run_id));
     host.appendChild(b);
   }
-  markNav();
+  markRail();
 }
 
-function markNav() {
-  for (const b of document.querySelectorAll("[data-feature]")) {
-    b.setAttribute("aria-current", String(b.dataset.feature === S.activeFeature));
+function markRail() {
+  for (const b of document.querySelectorAll("[data-view]")) {
+    b.setAttribute("aria-current", String(b.dataset.view === S.view));
   }
   for (const b of document.querySelectorAll("[data-run-id]")) {
-    b.setAttribute("aria-current", String(S.current && b.dataset.runId === S.current.run_id));
+    b.setAttribute("aria-current",
+      String(!!S.current && b.dataset.runId === S.current.run_id));
   }
 }
 
-/* -------------------------------------------------------------- the form */
-async function selectFeature(fid) {
-  S.activeFeature = fid;
-  markNav();
-  const f = S.features.find((x) => x.id === fid);
-  const host = $("panel-host");
+/* ------------------------------------------------------------ view build */
+async function selectView(id) {
+  S.view = id;
+  S.current = null;
+  markRail();
+  closeRailOnMobile();
+  const host = $("view");
   host.replaceChildren();
+  if (id === "inspector") return renderInspector(host);
+  return renderFeatureView(host, id);
+}
 
-  const card = el("div", "card");
-  card.appendChild(el("h2", null, f.label));
-  card.appendChild(el("p", "tiny muted", f.blurb));
-  const formHost = el("div");
-  formHost.className = "grid2";
-  formHost.style.margin = "12px 0";
-  card.appendChild(formHost);
+function viewHead(host, fid) {
+  const m = meta(fid);
+  const h = el("div", "viewhead");
+  if (m.simulated) {
+    const tag = el("span", "simlabel");
+    tag.appendChild(el("b", null, "Simulated example"));
+    tag.appendChild(document.createTextNode("not a survey of any real place"));
+    h.appendChild(tag);
+  }
+  h.appendChild(el("h1", null, m.question));
+  if (m.lede) h.appendChild(el("p", "lede", m.lede));
+  host.appendChild(h);
+  return m;
+}
 
+async function renderFeatureView(host, fid) {
+  const f = S.features.find((x) => x.id === fid);
+  if (!f) {
+    const b = el("div", "banner err");
+    b.appendChild(el("b", null, "No module is registered under that name. "));
+    b.appendChild(document.createTextNode(
+      `The server did not list "${fid}". Restart python server.py and reload.`));
+    host.appendChild(b);
+    return;
+  }
+  const m = viewHead(host, fid);
+
+  const controls = el("div", "controls");
+  const dialHost = el("div", "dials");
+  controls.appendChild(dialHost);
+
+  const advanced = el("details", "adv");
+  advanced.appendChild(el("summary", null, "Advanced settings and full model inputs"));
+  const formHost = el("div", "grid2");
+  advanced.appendChild(formHost);
+
+  // the seed belongs with the advanced inputs: reproducibility, not a story control
   const seedWrap = el("div", "row");
-  seedWrap.style.marginTop = "4px";
+  seedWrap.style.marginTop = "12px";
   const seedLabel = el("label", "f");
   const sp = el("span");
   sp.appendChild(el("b", null, "Seed"));
-  sp.appendChild(document.createTextNode(" - same seed reproduces the run exactly"));
+  sp.appendChild(document.createTextNode(" - the same seed reproduces this run exactly"));
   seedLabel.appendChild(sp);
   const seedInput = el("input");
   seedInput.type = "number";
+  seedInput.id = "seed";
   seedInput.value = S.defaultSeed;
+  seedInput.style.maxWidth = "190px";
   seedLabel.appendChild(seedInput);
-  seedLabel.style.maxWidth = "220px";
   seedWrap.appendChild(seedLabel);
-  card.appendChild(seedWrap);
+  advanced.appendChild(seedWrap);
+  S.seedInput = seedInput;
 
-  const actions = el("div", "row");
-  actions.style.marginTop = "12px";
-  const runBtn = button("Run", () => execute(fid, seedInput), true);
+  const actions = el("div", "actions");
+  const runBtn = button(m.cta, () => execute(fid), true);
+  runBtn.id = "run-btn";
   actions.appendChild(runBtn);
-  const repeat = button("Repeat last run", () => repeatLast());
+
+  if (m.scenarioUI) {
+    const cut = button("Remove the worst weak link", () => removeWorstLink());
+    cut.id = "remove-link";
+    cut.disabled = true;
+    actions.appendChild(cut);
+    const back = button("Restore it", () => restoreLinks());
+    back.id = "restore-link";
+    back.disabled = true;
+    actions.appendChild(back);
+  }
+
+  const repeat = button("Repeat the last run", () => repeatLast());
+  repeat.id = "repeat-btn";
   repeat.disabled = !S.lastRequest;
   actions.appendChild(repeat);
-  card.appendChild(actions);
 
-  const errHost = el("div");
-  card.appendChild(errHost);
-  host.appendChild(card);
+  controls.appendChild(actions);
+  controls.appendChild(advanced);
+  host.appendChild(controls);
 
+  const status = el("p", "runstatus", `Set the controls, then choose ${m.cta}.`);
+  status.id = "run-status";
+  host.appendChild(status);
+
+  const results = el("div");
+  results.id = "results";
+  host.appendChild(results);
+
+  // load the module's own form, then bind the plain-English dials to it
   try {
     const mod = await import(`/features/${fid}/panel.js`);
     S.readInputs = mod.renderForm(formHost);
     S.renderResult = mod.renderResult || null;
+    S.scenario = mod.scenario || null;
+    if (S.scenario) S.scenario.clear();
+    buildDials(dialHost, formHost, m.dials || []);
   } catch (e) {
-    S.readInputs = null;
-    S.renderResult = null;
+    S.readInputs = null; S.renderResult = null; S.scenario = null;
     const b = el("div", "banner err");
-    b.innerHTML = `<b>Module not available.</b> <span class="mono">features/${fid}/panel.js</span> did not load: ${e.message}. The backend may still work.`;
-    errHost.appendChild(b);
+    b.appendChild(el("b", null, "This module's controls did not load. "));
+    b.appendChild(document.createTextNode(
+      `features/${fid}/panel.js reported: ${e.message}. The calculation itself may still run.`));
+    controls.insertBefore(b, dialHost);
+  }
+  if (!(m.dials || []).length) {
+    advanced.open = true;
+    dialHost.remove();
   }
 }
 
-async function execute(fid, seedInput) {
-  const errHost = $("panel-host").querySelector(".card");
-  const old = errHost.querySelector(".banner.err.runtime");
-  if (old) old.remove();
+/**
+ * A dial is a slider bound to one input inside the module's own form, so the
+ * form stays the single source of truth and the two cannot drift apart.
+ */
+function buildDials(host, formHost, dials) {
+  host.replaceChildren();
+  for (const d of dials) {
+    const input = formHost.querySelector(`[name="${d.key}"]`);
+    if (!input) continue;
+    const sid = `dial-${d.key}`;
+    const wrap = el("div", "dial");
+    const top = el("div", "dial-top");
+    const lab = el("label", null, d.label);
+    lab.htmlFor = sid;
+    top.appendChild(lab);
 
+    let helpP = null;
+    if (d.help) {
+      helpP = el("p", "helptext", d.help);
+      helpP.hidden = true;
+      helpP.id = `${sid}-help`;
+      const hb = el("button", "helpbtn", "?");
+      hb.type = "button";
+      hb.setAttribute("aria-expanded", "false");
+      hb.setAttribute("aria-label", `What does "${d.label}" mean?`);
+      hb.setAttribute("aria-controls", helpP.id);
+      hb.addEventListener("click", () => {
+        helpP.hidden = !helpP.hidden;
+        hb.setAttribute("aria-expanded", String(!helpP.hidden));
+      });
+      top.appendChild(hb);
+    }
+
+    const read = el("span", "dial-read");
+    top.appendChild(read);
+    wrap.appendChild(top);
+
+    const range = el("input");
+    range.type = "range";
+    range.id = sid;
+    range.min = d.min; range.max = d.max; range.step = d.step;
+    range.value = Math.min(d.max, Math.max(d.min, Number(input.value)));
+    if (helpP) range.setAttribute("aria-describedby", helpP.id);
+    const show = () => {
+      const v = Number(range.value);
+      const sign = d.key === "precip_change_pct" && v > 0 ? "+" : "";
+      read.textContent = `${sign}${v}${d.unit}`;
+      input.value = range.value;           // the form is what actually gets submitted
+    };
+    range.addEventListener("input", show);
+    show();
+    wrap.appendChild(range);
+
+    const scale = el("div", "dial-scale");
+    scale.appendChild(el("span", null, `${d.min}${d.unit}`));
+    scale.appendChild(el("span", null, `${d.max}${d.unit}`));
+    wrap.appendChild(scale);
+    if (helpP) wrap.appendChild(helpP);
+    host.appendChild(wrap);
+  }
+}
+
+/* ----------------------------------------------------------- running it */
+function setBusy(on, text) {
+  S.busy = on;
+  const st = $("run-status");
+  if (st) {
+    st.className = on ? "runstatus busy" : "runstatus";
+    if (text) st.textContent = text;
+  }
+  for (const b of document.querySelectorAll(".actions .btn")) b.disabled = on;
+  if (!on) {
+    const rp = $("repeat-btn");
+    if (rp) rp.disabled = !S.lastRequest;
+    const rm = $("remove-link"), rs = $("restore-link");
+    if (rm) rm.disabled = !(S.current && worstLink(S.current));
+    if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
+  }
+}
+
+function showError(msg) {
+  const host = $("results");
+  if (!host) return;
+  host.replaceChildren();
+  const b = el("div", "banner err");
+  b.appendChild(el("b", null, "This run was rejected. "));
+  b.appendChild(document.createTextNode(msg));
+  host.appendChild(b);
+  const st = $("run-status");
+  if (st) { st.className = "runstatus"; st.textContent = "Nothing was saved."; }
+}
+
+async function execute(fid) {
   let payload = {};
   try {
     payload = S.readInputs ? await S.readInputs() : {};
   } catch (e) {
-    return showRunError(e.message);
+    return showError(e.message);
   }
   const req = {
-    schema: "dreamon.request.v1", feature: fid,
-    seed: Number(seedInput.value) || S.defaultSeed, payload,
+    schema: "dreamon.request.v1",
+    feature: fid,
+    seed: Number(S.seedInput && S.seedInput.value) || S.defaultSeed,
+    payload,
   };
-  S.lastRequest = req;
-
-  const btns = document.querySelectorAll(".card .btn");
-  btns.forEach((b) => (b.disabled = true));
+  setBusy(true, "Computing on this machine. No network call is made.");
   try {
     const result = await api("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
     });
+    S.lastRequest = req;
     await refreshRuns();
+    setBusy(false, `Finished in ${result.duration_ms} ms. Saved as ${result.run_id}.`);
     showResult(result);
   } catch (e) {
-    showRunError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
-  } finally {
-    btns.forEach((b) => (b.disabled = false));
+    setBusy(false);
+    showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
   }
 }
 
 async function repeatLast() {
   if (!S.lastRequest) return;
-  const result = await api("/api/run", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(S.lastRequest),
-  });
-  await refreshRuns();
-  showResult(result);
+  setBusy(true, "Repeating the last run with the same seed and the same inputs.");
+  try {
+    const result = await api("/api/run", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(S.lastRequest),
+    });
+    await refreshRuns();
+    const same = S.current && result.inputs_digest === S.current.inputs_digest;
+    setBusy(false, `Repeated in ${result.duration_ms} ms. `
+      + (same ? `Inputs digest matches: ${result.inputs_digest}.`
+              : `Saved as ${result.run_id}.`));
+    showResult(result);
+  } catch (e) {
+    setBusy(false);
+    showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
+  }
 }
 
-function showRunError(msg) {
-  const card = $("panel-host").querySelector(".card");
-  const b = el("div", "banner err runtime");
-  b.innerHTML = `<b>Run rejected.</b> ${msg}`;
-  card.appendChild(b);
+/* ------------------------------------------ the weak-link cut and restore */
+function worstLink(run) {
+  const t = (run.tables || []).find((x) => x.id === "WL-T1");
+  if (!t || !t.rows.length) return null;
+  const row = t.rows[0];
+  if (typeof row[1] !== "number" || typeof row[2] !== "number") return null;
+  return [row[1], row[2]];
 }
 
-/* ------------------------------------------------------------- the result */
+async function removeWorstLink() {
+  if (!S.scenario || !S.current) return;
+  const cell = worstLink(S.current);
+  if (!cell) return showError("This run found no weak link to remove.");
+  const list = S.scenario.list();
+  if (!list.some((c) => c[0] === cell[0] && c[1] === cell[1])) list.push(cell);
+  S.scenario.set(list);
+  await execute("weaklinks");
+}
+
+async function restoreLinks() {
+  if (!S.scenario) return;
+  S.scenario.clear();
+  await execute("weaklinks");
+}
+
+/* ------------------------------------------------------------ the result */
 async function openRun(runId) {
-  showResult(await api(`/api/runs/${runId}`));
+  const run = await api(`/api/runs/${runId}`);
+  if (S.view === "inspector") {
+    S.inspectRunId = runId;
+    return selectView("inspector");
+  }
+  if (S.view !== run.feature) await selectView(run.feature);
+  showResult(run);
 }
 
 function showResult(run) {
   S.current = run;
-  markNav();
-  const host = $("result-host");
+  markRail();
+  const host = $("results");
+  if (!host) return;
   host.replaceChildren();
 
-  // header + provenance
-  const head = el("div", "card");
-  head.appendChild(el("h2", null, run.title));
-  head.appendChild(el("p", "headline", run.headline));
-  const prov = el("p", "tiny muted mono");
-  prov.textContent = `${run.run_id} - seed ${run.seed} - ${run.started_utc} - ${run.duration_ms} ms - ${run.engine} - inputs ${run.inputs_digest}`;
-  head.appendChild(prov);
+  host.appendChild(plainAnswer(run));
+
+  const m = meta(run.feature);
+  const pair = (m.pair || [])
+    .map((id) => (run.charts || []).find((c) => c.id === id))
+    .filter(Boolean);
+  if (pair.length === 2) {
+    host.appendChild(mapPlate(pair, m.pairHead || ["Before", "After"]));
+  }
+
+  host.appendChild(evidence(run, pair));
+  const rb = $("remove-link"), rs = $("restore-link");
+  if (rb) rb.disabled = !worstLink(run);
+  if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
+}
+
+/** One paragraph, in the words a non-specialist uses. Numbers come from the run. */
+function plainAnswer(run) {
+  const box = el("div", "answer");
+  box.appendChild(el("p", null, sentence(run)));
+
+  const unk = unknownCount(run);
+  if (unk !== null) {
+    box.appendChild(el("p", "unknown-note",
+      `${fmt(unk)} cells were never surveyed. They are drawn hatched and left out of every `
+      + "area total on this page: unknown is not the same as empty."));
+  }
+
+  const prov = el("p", "prov");
+  prov.textContent =
+    `${run.run_id} | seed ${run.seed} | ${run.started_utc} | ${run.duration_ms} ms | `
+    + `${run.engine} | inputs ${run.inputs_digest}`;
+  box.appendChild(prov);
+
   const row = el("div", "row");
-  row.style.marginTop = "10px";
-  row.appendChild(button("Repeat this run", async () => {
-    const result = await api("/api/run", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        schema: "dreamon.request.v1", feature: run.feature,
-        seed: run.seed, payload: reconstructPayload(run),
-      }),
-    });
-    await refreshRuns();
-    showResult(result);
-    alert(result.inputs_digest === run.inputs_digest
-      ? `Reproduced. Inputs digest matches:\n${result.inputs_digest}`
-      : `Digest DIFFERS:\n${run.inputs_digest}\n${result.inputs_digest}`);
-  }));
-  const dl = el("a", "btn", "Export JSON");
+  row.style.marginTop = "14px";
+  const dl = el("a", "btn", "Export this run as JSON");
   dl.href = `/api/export/${run.run_id}.json`;
-  dl.style.textDecoration = "none";
+  dl.id = "export-link";
+  dl.setAttribute("download", `${run.run_id}.json`);
   row.appendChild(dl);
-  head.appendChild(row);
-  host.appendChild(head);
+  row.appendChild(button("Question this run in the Inspector", () => {
+    S.inspectRunId = run.run_id;
+    selectView("inspector");
+  }));
+  box.appendChild(row);
+  return box;
+}
 
-  if (run.metrics.length) {
-    const c = el("div", "card");
-    c.appendChild(el("h3", null, "Measured results"));
-    metricRow(c, run.metrics);
-    host.appendChild(c);
+function unknownCount(run) {
+  for (const id of ["HA-M5", "WL-M10", "CO-M11"]) {
+    const v = mval(run, id);
+    if (typeof v === "number") return v;
+  }
+  return null;
+}
+
+function sentence(run) {
+  const f = run.feature;
+  if (f === "habitat") {
+    const b = mval(run, "HA-M1"), a = mval(run, "HA-M2"), d = mval(run, "HA-M3");
+    if (typeof b === "number" && typeof a === "number" && typeof d === "number") {
+      const pct = b ? Math.abs(d / b) * 100 : 0;
+      const dir = d < 0 ? "falls to" : d > 0 ? "rises to" : "stays at";
+      const tail = d < 0
+        ? `That is ${fmt(Math.abs(d))} km\u00b2 less \u2014 about ${pct.toFixed(0)}% of what `
+          + "wildlife has today."
+        : d > 0
+          ? `That is ${fmt(d)} km\u00b2 more, because some cooler high ground moves closer to `
+            + "the temperature this species prefers. Treat it as a result to interrogate, not "
+            + "as good news."
+          : "No cell crossed the suitability line either way, which is a result about this "
+            + "threshold rather than evidence of resilience.";
+      return `About ${fmt(b)} km\u00b2 of this landscape could support wildlife today. `
+           + `Under the warmer, drier scenario that ${dir} ${fmt(a)} km\u00b2. ${tail}`;
+    }
+  }
+  if (f === "weaklinks") {
+    const dp = mval(run, "WL-M5");
+    if (typeof dp === "number" && dp > 0) {
+      return `Taking out those cells broke the habitat into ${fmt(dp)} more separate piece(s). `
+           + `The largest connected area fell from ${fmt(mval(run, "WL-M6"))} km\u00b2 to `
+           + `${fmt(mval(run, "WL-M7"))} km\u00b2. Put them back and the network returns exactly `
+           + "as it was, because the landscape comes from the same seed.";
+    }
+    const n = mval(run, "WL-M1"), risk = mval(run, "WL-M2");
+    if (typeof n === "number") {
+      return n === 0
+        ? "No single place holds this habitat together: every patch survives the loss of any "
+          + "one cell on its own. Protection here does not hinge on one site."
+        : `${fmt(n)} single places hold this habitat together. Lose any one of them and a patch `
+          + `splits in two; the worst would cut off ${fmt(risk)} km\u00b2 from the rest.`;
+    }
+  }
+  if (f === "corridors") {
+    const n = mval(run, "CO-M1"), cost = mval(run, "CO-M2"), gain = mval(run, "CO-M3");
+    if (typeof n === "number" && n > 0) {
+      return `Restoring ${fmt(cost)} km\u00b2 of land along ${fmt(n)} corridor(s) would join the `
+           + "separated patches into one and grow the largest connected habitat by "
+           + `${fmt(gain)} km\u00b2 \u2014 ${fmt(mval(run, "CO-M4"))} km\u00b2 connected for every `
+           + "km\u00b2 restored. Every cell on these routes is already close enough to habitat "
+           + "for restoration to be plausible.";
+    }
+    if (typeof n === "number") {
+      return "No corridor is offered. The ground between these patches either scores below the "
+           + "compatibility floor or was never surveyed, and this tool will not plan a corridor "
+           + "through either.";
+    }
+  }
+  return run.headline || "This run produced no headline.";
+}
+
+/** Both maps, one shared legend, read on the same scale. */
+function mapPlate(pair, heads) {
+  const plate = el("div", "plate");
+  plate.appendChild(el("h3", null, "The same landscape, side by side on one scale"));
+  const grid = el("div", "map-pair");
+  pair.forEach((chart, i) => {
+    const cell = el("div", "map-cell");
+    cell.appendChild(el("h4", null, heads[i] || chart.label));
+    cell.appendChild(el("p", "mapsub", chart.label));
+    drawChart(cell, Object.assign({}, chart, { hide_scale_note: true, label: null }));
+    grid.appendChild(cell);
+  });
+  plate.appendChild(grid);
+
+  const s0 = (pair[0].series || [])[0] || {};
+  const s1 = (pair[1].series || [])[0] || {};
+  const sameQuantity = s0.value_label === s1.value_label;
+  const dom = Array.isArray(s0.domain) ? s0.domain : null;
+
+  const legend = el("div", "legend");
+  const ramp = el("div", "legend-ramp");
+  ramp.appendChild(el("span", null,
+    dom ? `${s0.value_label || "value"} ${dom[0]}` : `lower ${s0.value_label || "value"}`));
+  const sw = el("div", "swatches");
+  for (const colour of SEQ) {
+    const i = el("i");
+    i.style.background = colour;
+    sw.appendChild(i);
+  }
+  ramp.appendChild(sw);
+  ramp.appendChild(el("span", null, dom ? String(dom[1]) : "higher"));
+  legend.appendChild(ramp);
+
+  const key = el("div", "legend-key");
+  key.appendChild(el("span", "chip hatched"));
+  key.appendChild(el("span", null, "never surveyed"));
+  legend.appendChild(key);
+
+  legend.appendChild(el("p", "legend-note", sameQuantity && dom
+    ? "Both maps use this one scale, so a colour means the same thing on the left and on the "
+      + "right. Hover any cell for its exact value."
+    : "The right-hand map shows a different quantity, labelled above it, so read its own scale "
+      + "rather than comparing its colours to the left. Hover any cell for its exact value."));
+  plate.appendChild(legend);
+  return plate;
+}
+
+/** Everything technical, folded away until asked for. */
+function evidence(run, shownPair) {
+  const d = el("details", "evi");
+  d.id = "evidence";
+  d.appendChild(el("summary", null, "Show evidence"));
+  const body = el("div", "evi-body");
+
+  if ((run.metrics || []).length) {
+    const sec = el("section");
+    sec.appendChild(el("h3", null, `Every measured number (${run.metrics.length})`));
+    metricRow(sec, run.metrics);
+    body.appendChild(sec);
   }
 
-  // feature-specific view, then the generic safety net
-  if (S.renderResult && S.activeFeature === run.feature) {
-    const c = el("div", "card");
-    try {
-      S.renderResult(c, run);
-      if (c.childNodes.length) host.appendChild(c);
-    } catch (e) {
-      c.appendChild(el("p", "empty", `panel renderResult failed: ${e.message}`));
-      host.appendChild(c);
-    }
-  } else {
-    for (const ch of run.charts) {
-      const c = el("div", "card");
-      drawChart(c, ch);
-      host.appendChild(c);
-    }
+  const shown = new Set(shownPair.map((c) => c.id));
+  const rest = (run.charts || []).filter((c) => !shown.has(c.id));
+  if (rest.length) {
+    const sec = el("section");
+    sec.appendChild(el("h3", null, "Other charts from this run"));
+    for (const c of rest) drawChart(sec, c);
+    body.appendChild(sec);
+  }
+
+  if ((run.tables || []).length) {
+    const sec = el("section");
+    sec.appendChild(el("h3", null, "Tables"));
     for (const t of run.tables) {
-      const c = el("div", "card");
-      dataTable(c, t);
-      host.appendChild(c);
+      const w = el("div", "tablewrap");
+      dataTable(w, t);
+      sec.appendChild(w);
     }
+    body.appendChild(sec);
   }
 
-  const meta = el("div", "card");
-  bulletList(meta, "Assumptions", run.assumptions);
-  bulletList(meta, "Limitations", run.limitations);
-  if (run.gates.length) {
-    meta.appendChild(el("h3", null, "Scientific gates"));
+  const sec = el("section");
+  bulletList(sec, "What this run assumes", run.assumptions);
+  bulletList(sec, "What this run cannot tell you", run.limitations);
+  if ((run.gates || []).length) {
+    sec.appendChild(el("h3", null, "Scientific gates"));
     for (const g of run.gates) {
-      const d = el("div", "gate");
-      d.appendChild(el("span", `pill ${g.state}`, g.state));
+      const row = el("div", "gate");
+      row.appendChild(el("span", `pill ${g.state}`, g.state));
       const t = el("div");
       t.appendChild(el("div", null, g.id));
       t.appendChild(el("div", "tiny muted", g.reason));
-      d.appendChild(t);
-      meta.appendChild(d);
+      if (g.evidence) t.appendChild(el("div", "tiny muted", `Evidence: ${g.evidence}`));
+      row.appendChild(t);
+      sec.appendChild(row);
     }
   }
-  host.appendChild(meta);
+  if (sec.childNodes.length) body.appendChild(sec);
 
-  renderQuestionBox(host, run);
-  renderDrawer(run);
-  $("work").scrollTop = 0;
-}
-
-function reconstructPayload(run) {
-  // Repeat uses the live form so inputs stay visible and auditable.
-  return S.lastRequest && S.lastRequest.feature === run.feature
-    ? S.lastRequest.payload : {};
-}
-
-/* ------------------------------------------------------------ the drawer */
-function renderDrawer(run) {
-  const host = $("drawer-body");
-  host.replaceChildren();
-  const h = el("p", "tiny muted");
-  h.textContent = `${run.citations.length} sources for ${run.run_id}`;
-  host.appendChild(h);
-  for (const c of run.citations) {
-    const d = el("div", "src");
-    d.id = `src-${c.id}`;
-    d.appendChild(el("div", "sid", `${c.id} - ${c.kind}`));
-    d.appendChild(el("div", "slab", c.label));
-    d.appendChild(el("div", "sval", String(c.value)));
-    if (c.detail) d.appendChild(el("div", "sdet", c.detail));
-    host.appendChild(d);
+  if ((run.citations || []).length) {
+    const cs = el("section");
+    cs.appendChild(el("h3", null, `Sources for every figure (${run.citations.length})`));
+    for (const c of run.citations) {
+      const b = el("div", "src");
+      b.id = `src-${c.id}`;
+      b.appendChild(el("div", "sid", `${c.id} - ${c.kind}`));
+      b.appendChild(el("div", "slab", c.label));
+      b.appendChild(el("div", "sval", String(c.value)));
+      if (c.detail) b.appendChild(el("div", "sdet", c.detail));
+      cs.appendChild(b);
+    }
+    body.appendChild(cs);
   }
+
+  d.appendChild(body);
+  return d;
 }
 
 document.addEventListener("dreamon:cite", (e) => {
+  const d = $("evidence");
+  if (d) d.open = true;
   const t = document.getElementById(`src-${e.detail.id}`);
   if (!t) return;
   t.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -308,55 +738,169 @@ document.addEventListener("dreamon:cite", (e) => {
   setTimeout(() => t.classList.remove("cite-target"), 1600);
 });
 
-/* -------------------------------------------------------- the question box */
-function renderQuestionBox(host, run) {
+/* --------------------------------------------------------- the Inspector */
+async function renderInspector(host) {
+  const h = el("div", "viewhead");
+  h.appendChild(el("h1", null, "Question a saved run"));
+  h.appendChild(el("p", "lede",
+    "Pick any run this machine has saved and ask it a question. Answers are retrieved word by "
+    + "word from that run's own measured facts. There is no language model and no API key "
+    + "behind this box, and nothing is inferred beyond what was computed."));
+  host.appendChild(h);
+
+  await refreshRuns();
+  if (!S.runs.length) {
+    const b = el("div", "banner");
+    b.appendChild(el("b", null, "No saved runs yet. "));
+    b.appendChild(document.createTextNode(
+      "Open Habitat map, choose Run comparison, then come back here."));
+    host.appendChild(b);
+    return;
+  }
+
+  const pick = el("div", "controls");
+  const lab = el("label", "f");
+  const sp = el("span");
+  sp.appendChild(el("b", null, "Which run"));
+  sp.appendChild(document.createTextNode(" - saved runs are never altered once written"));
+  lab.appendChild(sp);
+  const sel = el("select");
+  sel.id = "inspect-run";
+  for (const r of S.runs) {
+    const f = S.features.find((x) => x.id === r.feature);
+    const o = el("option", null, `${f ? f.label : r.feature} - `
+      + `${r.started_utc.slice(0, 16).replace("T", " ")} UTC - seed ${r.seed}`);
+    o.value = r.run_id;
+    sel.appendChild(o);
+  }
+  sel.value = S.inspectRunId && S.runs.some((r) => r.run_id === S.inspectRunId)
+    ? S.inspectRunId : S.runs[0].run_id;
+  lab.appendChild(sel);
+  pick.appendChild(lab);
+  host.appendChild(pick);
+
+  const body = el("div");
+  body.id = "inspect-body";
+  host.appendChild(body);
+
+  const load = async () => {
+    S.inspectRunId = sel.value;
+    const run = await api(`/api/runs/${sel.value}`);
+    S.current = run;
+    markRail();
+    body.replaceChildren();
+    body.appendChild(plainAnswer(run));
+    const m = meta(run.feature);
+    const pair = (m.pair || [])
+      .map((id) => (run.charts || []).find((c) => c.id === id))
+      .filter(Boolean);
+    if (pair.length === 2) body.appendChild(mapPlate(pair, m.pairHead || ["Before", "After"]));
+    body.appendChild(questionBox(run));
+    body.appendChild(evidence(run, pair));
+  };
+  sel.addEventListener("change", load);
+  await load();
+}
+
+function questionBox(run) {
   const c = el("div", "card qa");
-  c.appendChild(el("h3", null, "Ask this run"));
-  c.appendChild(el("p", "tiny muted",
-    "Answers come from deterministic local retrieval over this run's measured facts only. "
-    + "No language model, no API key, no inference. A chatbot cannot supply scientific results."));
+  c.appendChild(el("h3", null, "Ask this run a question"));
   const ta = el("textarea");
   ta.rows = 2;
-  ta.placeholder = "e.g. what is the extinction risk, which sources, what is unknown, which gates are open";
+  ta.id = "question";
+  ta.setAttribute("aria-label", "Your question about this run");
+  ta.placeholder = "for example: how much habitat is lost, what is unknown, which sources";
   c.appendChild(ta);
   const out = el("div");
+  out.id = "answer-out";
   const ask = async () => {
     out.replaceChildren();
-    const res = await api("/api/ask", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ run_id: run.run_id, question: ta.value }),
-    });
-    const a = el("div", "ans");
-    a.appendChild(el("div", null, res.answer));
-    for (const f of res.facts) {
-      const d = el("div", "fact");
-      d.appendChild(document.createTextNode(f.text + " "));
-      d.appendChild(citeLink(f.id));
-      for (const cid of f.cites) if (cid !== f.id) d.appendChild(citeLink(cid));
-      a.appendChild(d);
+    out.appendChild(el("p", "tiny muted", "Searching this run's facts."));
+    try {
+      const res = await api("/api/ask", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: run.run_id, question: ta.value }),
+      });
+      out.replaceChildren();
+      const a = el("div", "ans");
+      a.appendChild(el("div", null, res.answer));
+      for (const f of res.facts) {
+        const d = el("div", "fact");
+        d.appendChild(document.createTextNode(`${f.text} `));
+        d.appendChild(citeLink(f.id));
+        for (const cid of f.cites) if (cid !== f.id) d.appendChild(citeLink(cid));
+        a.appendChild(d);
+      }
+      if (res.notice) a.appendChild(el("p", "tiny muted", res.notice));
+      out.appendChild(a);
+    } catch (e) {
+      out.replaceChildren();
+      const b = el("div", "banner err");
+      b.appendChild(el("b", null, "That question could not be answered. "));
+      b.appendChild(document.createTextNode(e.message));
+      out.appendChild(b);
     }
-    if (res.notice) a.appendChild(el("p", "tiny muted", res.notice));
-    out.appendChild(a);
   };
-  const row = el("div", "row");
-  row.style.marginTop = "8px";
-  row.appendChild(button("Ask", ask, true));
+  const row = el("div", "actions");
+  const btn = button("Ask", ask, true);
+  btn.id = "ask-btn";
+  row.appendChild(btn);
+  row.appendChild(el("span", "tiny muted", "Ctrl+Enter also asks."));
   c.appendChild(row);
   c.appendChild(out);
   ta.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
   });
-  host.appendChild(c);
+  return c;
 }
 
-/* ------------------------------------------------------------------ theme */
-$("theme-toggle").addEventListener("click", () => {
-  const cur = document.documentElement.getAttribute("data-theme");
-  const next = cur === "dark" ? "light" : cur === "light" ? "dark" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
+/* ------------------------------------------------------- chrome and theme */
+function closeRailOnMobile() {
+  const rail = $("rail"), t = $("rail-toggle");
+  if (window.matchMedia("(max-width: 860px)").matches) {
+    rail.classList.remove("open");
+    t.setAttribute("aria-expanded", "false");
+  }
+  window.scrollTo(0, 0);
+}
+
+$("rail-toggle").addEventListener("click", () => {
+  const rail = $("rail"), t = $("rail-toggle");
+  t.setAttribute("aria-expanded", String(rail.classList.toggle("open")));
 });
 
+function applyTheme(next) {
+  document.documentElement.setAttribute("data-theme", next);
+  const label = next === "dark" ? "Light" : "Dark";
+  for (const id of ["theme-toggle", "theme-toggle-rail"]) {
+    const b = $(id);
+    if (b) b.textContent = label;
+  }
+  try { localStorage.setItem("dreamon-theme", next); } catch (e) { /* private window */ }
+}
+for (const id of ["theme-toggle", "theme-toggle-rail"]) {
+  $(id).addEventListener("click", () => {
+    applyTheme(document.documentElement.getAttribute("data-theme") === "dark"
+      ? "light" : "dark");
+  });
+}
+try {
+  const saved = localStorage.getItem("dreamon-theme");
+  if (saved) applyTheme(saved);
+  else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    for (const id of ["theme-toggle", "theme-toggle-rail"]) {
+      const b = $(id);
+      if (b) b.textContent = "Light";
+    }
+  }
+} catch (e) { /* storage unavailable; the media query still themes the page */ }
+
 boot().catch((e) => {
-  document.getElementById("panel-host").innerHTML =
-    `<div class="banner err"><b>Shell failed to start.</b> ${e.message}</div>`;
+  const host = $("view");
+  host.replaceChildren();
+  const b = el("div", "banner err");
+  b.appendChild(el("b", null, "The dashboard could not start. "));
+  b.appendChild(document.createTextNode(
+    `${e.message}. Check that python server.py is still running, then reload.`));
+  host.appendChild(b);
 });
