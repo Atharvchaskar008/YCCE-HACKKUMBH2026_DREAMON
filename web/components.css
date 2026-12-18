@@ -431,3 +431,149 @@ textarea { font-family: var(--font-mono); font-size: var(--text-xs); line-height
   body { background: #fff; }
   .answer, .briefing, .bioplate, .dt { break-inside: avoid; }
 }
+
+/* =====================================================================
+ * Bento overview
+ *
+ * An asymmetric grid is the right form for a landing screen here because
+ * the things on it are genuinely not equal: one card starts the whole
+ * pipeline, a few report standing figures, and the rest are doors into
+ * individual labs. Giving them equal boxes would flatten that hierarchy
+ * and make the reader hunt for the primary action.
+ *
+ * Twelve columns, dense packing, and spans that collapse to one column
+ * on a phone in the same reading order.
+ * ===================================================================== */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: var(--s-4);
+  margin: var(--s-5) 0 var(--s-7);
+}
+
+.bento-card {
+  position: relative;
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  overflow: hidden;
+  transition:
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+/* Only cards that actually go somewhere respond to the pointer. A card
+   that lifts but does nothing is a promise the interface does not keep. */
+button.bento-card, a.bento-card { cursor: pointer; }
+button.bento-card:hover, a.bento-card:hover {
+  border-color: var(--ink-3);
+  transform: translateY(-2px);
+}
+button.bento-card:active { transform: none; }
+
+.bento-wide  { grid-column: span 8; }
+.bento-full  { grid-column: span 12; }
+.bento-third { grid-column: span 4; }
+.bento-half  { grid-column: span 6; }
+.bento-tall  { grid-row: span 2; }
+
+@media (max-width: 1100px) {
+  .bento-wide, .bento-half { grid-column: span 12; }
+  .bento-card, .bento-third { grid-column: span 6; }
+}
+@media (max-width: 680px) {
+  .bento { gap: var(--s-3); }
+  .bento-card, .bento-third, .bento-half, .bento-wide, .bento-full { grid-column: span 12; }
+  .bento-tall { grid-row: auto; }
+}
+
+/* The hero carries the one action that matters. It is the only card that
+   takes the accent as a surface, which is what makes it the primary. */
+.bento-hero {
+  grid-column: span 8;
+  grid-row: span 2;
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--accent-tint) 0%, transparent 58%),
+    var(--surface);
+  border-color: var(--line-strong);
+  justify-content: space-between;
+}
+@media (max-width: 1100px) { .bento-hero { grid-column: span 12; grid-row: auto; } }
+
+.bento-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.bento-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+.bento-hero .bento-title { font-size: var(--text-3xl); letter-spacing: -0.035em; }
+.bento-body {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0;
+  max-width: 54ch;
+}
+
+/* A statistic card leads with the number, because that is what the card
+   is for. The label sits under it, not over it. */
+.bento-stat {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+.bento-stat .unit { font-size: var(--text-md); color: var(--ink-3); margin-left: 4px; font-weight: 400; }
+.bento-sub { font-size: var(--text-xs); color: var(--ink-3); line-height: 1.5; }
+
+.bento-foot {
+  margin-top: auto;
+  padding-top: var(--s-3);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* The arrow is the affordance: it slides on hover so the card reads as a
+   door rather than a panel. */
+.bento-go {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  transition: transform var(--dur) var(--ease);
+}
+button.bento-card:hover .bento-go, a.bento-card:hover .bento-go { transform: translateX(3px); }
+
+.bento-accent { border-left: 2px solid var(--accent); }
+.bento-rule { height: 1px; background: var(--line); margin: var(--s-2) 0; }
+
+/* A thin sparkline sits at the foot of a card without a frame around it. */
+.bento-spark { display: block; width: 100%; height: 34px; overflow: visible; }
