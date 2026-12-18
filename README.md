@@ -1,149 +1,262 @@
 # DREAMON
 
-**Conservation decision-support workbench for genetic rescue and ecological rewilding**
-
+**Conservation Genomics, CRISPR Safety & Ecological Decision-Support Workbench**  
 YCCE HackKumbh 2026 · Track SDG-02 · *Genetic Rescue of Endangered and Extinct Species*
 
-A species has bottlenecked to **12 surviving individuals**. Two clocks run at once:
-random mating inside 12 founders erodes genetic diversity and traps deleterious
-mutations, while a **+2.5 °C** warming shock shrinks suitable habitat and lowers
-carrying capacity. DREAMON takes unseen DNA and a climate stress **live**, runs real
-computation — no hardcoded answers, no language-model arithmetic — and tells a
-conservation team whether an intervention actually helps.
+A species reduced to **12 surviving individuals** faces two simultaneous collapse clocks: random mating inside a tiny founder pool erodes heterozygosity and fixes deleterious variants, while a **+2.5 °C** climate shock shrinks and fractures suitable habitat—and even losing a single bridge cell in a landscape can split one connected forest into two isolated fragments.
 
-Runs fully offline. No API key, no network call, no build step, no Docker.
+**DREAMON** connects real comparative genomics, genome-wide CRISPR off-target safety auditing, four-arm diploid population genetics simulation, and climate-stressed spatial habitat & connectivity modeling inside a deterministic, locally runnable workbench. All core scientific calculations run dynamically on supplied inputs with zero hardcoded answers and zero language-model arithmetic.
+
+[Quick start](#quick-start) · [What the platform covers](#what-the-platform-covers) · [Walk through the demo](#walk-through-the-demo) · [Verified reference results](#verified-reference-results) · [Architecture](#architecture) · [Testing & benchmarking](#testing--benchmarking) · [Privacy & operational safety](#privacy--operational-safety) · [Limitations](#limitations) · [Team contributions](#team-contributions)
+
+> **Research & decision-support prototype.** Cached genomic fixtures use deterministic synthetic sequences with planted ground truth, and default habitat grids use seeded synthetic terrain. Real-world conservation, clinical, or field interventions require surveyed ecological data, specialist review, and wet-lab validation.
 
 ---
 
 ## Quick start
 
-```bash
-python server.py                 # then open http://127.0.0.1:8765
-```
+### Prerequisites
+- **Python 3.12+** (tested on Python 3.13 / 3.14) with **`numpy`** installed (`pytest` required to run the test suite)
+- A modern desktop browser (vanilla ES modules; no Node.js or frontend build step)
+- Zero cloud account or API key required for core scientific workflows
+
+### Run on an existing checkout
+
+Open a terminal in the repository root (containing `server.py`) and start the local loopback server:
 
 ```bash
-python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42   # one-command evaluator
-python -m pytest tests/ -q                                             # 81 tests
-python scripts/benchmark.py                                            # measured benchmarks
+python server.py
 ```
 
-Requires Python 3.12+ with `numpy`. Everything else is the standard library.
+Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** in your browser. Keep the terminal running during the session and press `Ctrl+C` to stop.
+
+To launch the standalone **Critical Habitat Detector** preview (Tarjan's articulation-point editor):
+
+```bash
+python -m features.critical_habitat.preview
+```
+
+Open **[http://127.0.0.1:8766/features/critical_habitat/preview.html](http://127.0.0.1:8766/features/critical_habitat/preview.html)**.
+
+### Fresh checkout on Windows (Command Prompt)
+
+```cmd
+git clone https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON.git
+cd YCCE-HACKKUMBH2026_DREAMON
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install numpy pytest
+python server.py
+```
+
+> **Environment consistency:** Use the same Python interpreter across dependency installation, `server.py`, `run_eval.py`, and `pytest`.
+
+### Single-command CLI evaluation & benchmarks
+
+```bash
+python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42
+python scripts/benchmark.py
+```
 
 ---
 
-## What it does
+## What the platform covers
 
-Four stages, coupled — each consumes the previous stage's measured output rather
-than a re-typed number.
+### Coupled 4-stage SDG-02 rescue pipeline
 
-```
-Unseen ortholog FASTA pair + genome FASTA + climate shock (+2.5 C)
-   |
-   v
+Each stage consumes the previous stage's measured `handoff` output dynamically rather than hardcoding or re-typing numbers:
+
+```text
+Unseen ortholog FASTA pair + surrogate genome FASTA + climate shock (+2.5 °C)
+   │
+   ▼
 [1] genomics     k-mer anchor -> banded Needleman-Wunsch -> 6-frame codon scan
-   |             separates FIXED NONSYNONYMOUS edits from synonymous drift
-   |             --> deleterious_load, candidate loci, healthy donor alleles
-   v
-[2] crispr       PAM scan -> on-target score -> pigeonhole off-target index (0-4 mm)
-   |             exact coordinates, strand, per-position mismatch offsets
-   |             --> safe multiplex set, rescue_efficiency, offtarget_penalty
-   v
-[3] habitat      HSI grid baseline vs +2.5 C, patches, connectivity, carbon
-   |             --> k_baseline, k_warmed, thermal_stress
-   v
-[4] population   12 founders, 50-100 generations, paired Monte Carlo, four arms:
-                 A random mating (mandatory baseline)
-                 B minimum-kinship optimal contribution
-                 C  B + CRISPR allele rescue, carrying the off-target cost
-                 D  C under the warmed carrying capacity and thermal stress
+   │             isolates FIXED NONSYNONYMOUS edits from synonymous drift
+   │             ──► deleterious_load, candidate loci, healthy donor alleles
+   ▼
+[2] crispr       PAM scan -> declared-weight on-target score -> pigeonhole k-mer off-target index (0–4 mm)
+   │             returns exact coordinates, strand, and per-position mismatch offsets; flags decoy guides
+   │             ──► safe multiplex set, rescue_efficiency, offtarget_penalty
+   ▼
+[3] habitat      Spatial HSI grid baseline vs. +2.5 °C, patch connectivity, ecosystem carbon
+   │             ──► k_baseline, k_warmed, thermal_stress
+   ▼
+[4] population   12 founders, 50–100 generations, paired Monte Carlo replicates across four arms:
+                 A  Random mating (mandatory baseline)
+                 B  Minimum-kinship optimal founder pairing
+                 C  B + CRISPR allele rescue (carrying the off-target fitness cost)
+                 D  C under warmed carrying capacity and thermal stress
 ```
 
-### Headline measured results
+### Module directory & access surface
 
-| | Measured |
-|---|---|
-| Planted functional edits recovered | **12/12** at exact nt coordinates |
-| Planted off-target sites recovered | **11/11** at exact coordinates |
-| Planted decoy guides flagged HIGH | **2/2** |
-| Alignment speedup (2,400 nt) | **10.3×** faster, **23.5×** less memory, identical alignment |
-| Off-target scan speedup | **65×**, provably lossless |
-| Optimal pairing beats random mating | **5/5** independent seeds |
-| Extinction risk, seed 42 | 85.0% (random) → 20.0% (pairing) → **0.0%** (rescue) |
-| End-to-end coupled run | ~9.2 s |
-
-Full numbers and honest gaps: **[`EVAL_REPORT.md`](EVAL_REPORT.md)**.
+| Capability | Module | Access surface | Purpose |
+| --- | --- | --- | --- |
+| **Inspector & Copilot** | `features/inspector/` | Web UI (`Inspector & Copilot` default view) · `/api/inspect`, `/api/copilot`, `/api/evidence`, `/api/species` | FASTA upload with IUPAC validation, real sequence composition & sliding-window GC%, print-to-PDF / JSON export, optional Europe PMC literature search & Gemini/offline copilot |
+| **Coupled Workbench** | `features/pipeline/` | Web UI (`Coupled workbench`) · `run_eval.py` | End-to-end execution chaining `genomics` → `crispr` → `habitat` → `population` |
+| **Comparative Genomics** | `features/genomics/` | Web UI (`Comparative genomics`) | Cross-species ortholog alignment and nonsynonymous vs. synonymous variant filtering |
+| **CRISPR Safety** | `features/crispr/` | Web UI (`CRISPR safety`) | PAM discovery, on-target ranking, genome-wide off-target coordinate audit |
+| **Population Optimizer** | `features/population/` | Web UI (`Genetic-rescue optimizer`) | Four-arm diploid bottleneck recovery vs. random mating with paired seeds |
+| **Ecological Digital Twin** | `features/habitat/` | Web UI (`Habitat map` / `Ecological digital twin`) | Matched baseline vs. climate-stressed spatial suitability, connectivity, carbon, and $K$ |
+| **Critical Habitat Detector** | `features/critical_habitat/` | Standalone preview (`python -m features.critical_habitat.preview` on `:8766`) · Python API | $O(V + E)$ Tarjan articulation-point detector with interactive cell blocking & restoration |
+| **Corridor Planner** | `features/corridor/` | Python API (`features.corridor.feature.run`) · `tests/corridor/` | Multi-source Dijkstra least-cost corridors + Kruskal MST vs. straight-line baseline |
 
 ---
 
-## Why you can trust a number on screen
+## Walk through the demo
 
-- **Every metric cites its source.** Click the `GN-S4`-style chip next to any figure
-  and the evidence drawer shows the exact formula, parameter and input behind it.
-  A test asserts that every metric cites a citation that actually exists.
-- **Reproducible by digest.** Each run carries a SHA-256 `inputs_digest` over
-  `{feature, seed, payload}`. Re-run and the digest matches; only the run id and
-  timings differ. Saved runs are immutable.
-- **Unknown is never zero.** A cell that could not be computed renders as `unknown`
-  (hatched on maps), never as `0`. Unsurveyed habitat is excluded from area totals
-  instead of being counted as loss.
-- **Gates must carry evidence.** A module may only claim a scientific gate is `met`
-  if it supplies the measurement proving it — `shared/envelope.py` refuses the run
-  otherwise.
-- **The Q&A box cannot invent.** It answers only from the selected run's stored
-  facts by deterministic keyword retrieval. No model, no key, no inference. Ask it
-  something the run does not contain and it returns nothing rather than a guess.
+1. **Run the coupled 4-stage SDG-02 workbench:** Switch to **Coupled workbench** in the left sidebar (`http://127.0.0.1:8765`), leave `seed = 20260101` (or set `42`) and warming `+2.5 °C`, and click **Run** (or upload unseen ortholog FASTA files). Inspect how candidate edits feed into CRISPR off-target screening, how habitat capacity updates under warming, and how rescue arms compare against random mating.
+2. **Verify a baseline-to-climate habitat shift:** Open **Ecological digital twin**, run once with warming `0 °C` and rainfall `0%` (confirming baseline and stressed maps match), then run `+2.5 °C` (`0%` rainfall) and `+2.5 °C` (`-8%` rainfall) to inspect lost vs. retained area.
+3. **Inspect FASTA sequences & export an audit brief:** Use **Inspector & Copilot** to upload/paste a FASTA sequence, review computed GC% and IUPAC composition, query local/optional literature, and export JSON or print-to-PDF.
+4. **Test reversible bridge removal (`:8766`):** Run `python -m features.critical_habitat.preview`, load the `bridge` example (`3 × 7`), block the middle bridge cell (row `1`, col `3` in 0-indexed coordinates; row `2`, col `4` in 1-indexed view), and restore it to observe the live split from 1 connected region (size 19) to 2 regions (largest size 9) and back.
+5. **Audit every figure:** Click any citation chip (e.g., `GN-S*`, `CR-S*`, `HA-S*`, `PO-S*`) to inspect formulas, inputs, and assumptions in the **Evidence** drawer, or ask a question in the **Ask this run** deterministic retrieval box and export the immutable `.runs/*.json` record.
 
 ---
 
-## Repository layout
+## Verified reference results
 
+Full methodology, baseline comparisons, and honest scope disclosures live in **[`EVAL_REPORT.md`](EVAL_REPORT.md)**.
+
+### 1. Core SDG-02 computational & algorithmic benchmarks (`EVAL_REPORT.md`)
+
+| Benchmark / Gate | Measured Result |
+| --- | --- |
+| **Comparative genomics (`molecular-comparison`)** | **12/12** planted nonsynonymous edits recovered at exact nt coordinates; 35 synonymous changes filtered; 94.57% identity across 1,197 aligned columns |
+| **Alignment efficiency (2,400 nt)** | Banded Needleman-Wunsch is **10.3× faster** (14,112.5 ms vs. 145,809.4 ms) with **23.5× lower peak memory** (1,201 KB vs. 28,236 KB) and **byte-identical** alignment |
+| **CRISPR off-target audit (`crispr-off-target-audit`)** | **11/11** planted off-target sites recovered at exact coordinates with mismatch offsets; **2/2** decoy guides flagged `HIGH`; pigeonhole k-mer seed index is **65× faster** on scan phase (`4.8 ms` vs. `312.0 ms`) with an identical hit set |
+| **Population rescue (`population-genetic-rescue`)** | Optimal founder pairing beats random mating on retained heterozygosity ($H_e$) in **5/5** independent seeds (`42`, `20260101`, `7`, `1234`, `99`); at seed `42`, extinction risk drops **85.0% → 20.0% → 0.0%** (Arms A → B → C) |
+| **End-to-end coupled runtime (`seed=42`)** | ~9.2 s across all four stages via `run_eval.py` |
+
+### 2. Climate comparison reference (`features/habitat/`, seed `20260101`, 24 × 32 grid, 2 km cells, threshold `0.5`)
+
+| Temperature change | Rainfall change | Suitable area | Change from baseline | Effective $K$ |
+| ---: | ---: | ---: | ---: | ---: |
+| `0 °C` | `0%` | `2,480 km²` | `0 km²` | `122` |
+| `+2.5 °C` | `0%` | `2,164 km²` | `−316 km²` | `107` |
+| `+2.5 °C` | `−8%` | `1,872 km²` | `−608 km²` | `93` |
+
+**Arithmetic verification:** Each grid cell covers $2 \times 2 = 4\text{ km}^2$. Under `+2.5 °C` and `−8%` precipitation, suitable cells drop from `620` to `468` (`−152` cells = `−608 km²`, or **−24.5%**), while the `57` unsurveyed (`null`) cells remain excluded from both totals. Keeping rainfall at `0%` isolates the temperature-only effect (`−316 km²`).
+
+### 3. Single-bridge connectivity reference (`features/critical_habitat/`, `bridge` demo)
+
+| State | Suitable cells | Connected regions | Largest region | Critical cells |
+| --- | ---: | ---: | ---: | ---: |
+| Original | `19` | `1` | `19` | `3` |
+| Middle bridge blocked (`[1, 3]`) | `18` | `2` | `9` | `0` |
+| Middle bridge restored | `19` | `1` | `19` | `3` |
+
+Removing one bridge cell cuts the largest connected region roughly in half (`19 → 9`) while losing only 1 of 19 cells (`5.26%`), illustrating why area and graph connectivity must be evaluated together.
+
+### Reading map states & metrics accurately
+- **Suitable:** Meets the modeled climate/threshold criteria; does not prove field occupancy.
+- **Unknown (`"unknown"` / `null`):** Insufficient survey data; rendered hatched, excluded from habitat loss totals, and treated as a non-routable barrier in connectivity and corridor planners.
+- **Connected / Proposed corridor:** Connected under 4-neighbor (or 8-neighbor in `corridor`) grid adjacency and declared resistance assumptions; real animal movement, land tenure, and community consent require field verification.
+- **Effective $K$:** Modeled capacity scaled by habitat connectivity; not a measured population census.
+
+---
+
+## Architecture
+
+DREAMON cleanly separates scientific computation (`features/*/feature.py`), shared integrity/sequence primitives (`shared/`), local HTTP routing and immutable storage (`server.py`), and a zero-build ES-module SVG/Canvas frontend (`web/` + `features/*/panel.js`).
+
+```mermaid
+flowchart TD
+    UI["Browser Workbench & Inspector (web/, features/*/panel.js)"] --> SRV["Local Loopback Server (server.py :8765)"]
+    PRV["Critical Habitat Preview (features/critical_habitat/preview.py :8766)"] --> MOD_CH["Tarjan Bridge Detector (features/critical_habitat/)"]
+    SRV --> CORE["Core 4-Stage Pipeline (pipeline, genomics, crispr, habitat, population)"]
+    SRV --> INSP["Inspector & Copilot (features/inspector/)"]
+    CLI["CLI Evaluator & Benchmarks (run_eval.py, scripts/benchmark.py)"] --> CORE
+    MOD_CO["Corridor Planner (features/corridor/)"] --> CORE
+    CORE --> ENV["Provenance Envelope & Gates (shared/envelope.py, .runs/*.json)"]
+    INSP -. "Optional opt-in only" .-> EXT["Gemini API / Europe PMC"]
 ```
-server.py              local HTTP server, module dispatch, immutable runs, grounded Q&A
-run_eval.py            single-command offline evaluator
-shared/envelope.py     dreamon.result.v1 envelope, SHA-256 digest, gate validation
-shared/bio.py          FASTA, translation, ORF, k-mer index, banded + naive alignment
-features/
-  pipeline/            coupled four-stage workbench (default tab)
-  genomics/            comparative diff engine
-  crispr/              multiplex safety designer
-  population/          four-arm genetic-rescue optimizer
-  habitat/             ecological digital twin
-web/                   zero-build ES-module shell, SVG charts, evidence drawer
-data/                  cached offline fixtures with planted ground truth
-scripts/               benchmark.py, make_fixtures.py
-tests/                 81 unit, integration, negative and repeatability tests
-docs/                  architecture, contract, decisions, teammate guides
+
+### Repository layout
+
+| Path | Responsibility |
+| --- | --- |
+| `server.py` | Local `ThreadingHTTPServer`, static asset serving, `/api/run`, `/api/runs`, `/api/export`, grounded `/api/ask`, plus `/api/inspect`, `/api/copilot`, `/api/evidence`, `/api/species` |
+| `run_eval.py` | Single-command offline CLI evaluator reproducing coupled pipeline metrics |
+| `shared/envelope.py` | `dreamon.result.v1` envelope (`v2` contract), SHA-256 `inputs_digest`, evidence-enforced gates |
+| `shared/bio.py` | FASTA validation, 6-frame translation/ORF scan, k-mer index, naive & banded Needleman-Wunsch |
+| `features/pipeline/` | Coupled four-stage orchestrator |
+| `features/genomics/` | Cross-species ortholog alignment and coding vs. drift variant classifier |
+| `features/crispr/` | PAM scanning, declared-weight on-target scoring, lossless k-mer off-target index |
+| `features/population/` | Four-arm diploid bottleneck simulator & Wright-Fisher verification |
+| `features/habitat/` | Spatial HSI grid, `+2.5 °C` perturbation, fragmentation, ecosystem carbon, and $K$ |
+| `features/corridor/` | Multi-source Dijkstra least-cost corridors and Kruskal MST ([details](docs/corridor/EXPLAIN.md)) |
+| `features/critical_habitat/` | Linear-time Tarjan articulation-point detector & interactive preview ([details](docs/critical_habitat/EXPLAIN.md)) |
+| `features/inspector/` | FASTA IUPAC inspector, copilot, Europe PMC evidence, species adapter, print/PDF export ([details](docs/inspector/EXPLAIN.md)) |
+| `web/` & `web/shared/` | Shell navigation, light/dark CSS tokens, reusable form/table helpers, SVG chart renderer |
+| `data/`, `scripts/`, `tests/`, `docs/` | Planted offline fixtures, benchmarks, test suites, and design docs |
+
+### Engineering rationale
+- **Offline-first local Python server:** Guarantees cold-start reproducibility during live stage demos without venue Wi-Fi or cloud dependencies.
+- **Zero-build vanilla ES modules + SVG/Canvas:** Eliminates bundler drift across contributor machines and keeps every visual directly inspectable.
+- **Immutable runs & evidence enforcement:** Every saved run in `.runs/` stores its `inputs_digest`, `seed`, and source citations; `shared/envelope.py` rejects any `met` gate lacking an `evidence` string.
+- **Algorithmic rigor over brute force:** Banded DP alignment (`O(n·band)`), lossless pigeonhole k-mer off-target indexing, Tarjan biconnectivity (`O(V + E)`), and Dijkstra/Kruskal routing are benchmarked against naive baselines rather than approximated by an LLM.
+
+---
+
+## Testing & benchmarking
+
+Run tests from a second terminal using the same Python interpreter. **If a server is already running on port `8765`, stop it before running HTTP integration tests** (otherwise tests probing `:8765` will hit the existing process instead of the test fixture), then restart `server.py` afterward.
+
+```bash
+python -m pytest -q
+python -m pytest -q tests/critical_habitat tests/corridor tests/test_inspector.py
+python -m tests.critical_habitat.benchmark
+python scripts/benchmark.py
 ```
 
----
+| Test coverage area | Verified behaviors |
+| --- | --- |
+| **Contract & reproducibility** | Schema integrity, SHA-256 `inputs_digest` repeatability across runs, non-empty metric citations, and gate evidence enforcement |
+| **Comparative genomics** | Naive vs. banded alignment byte-identity, speedup scaling, and 12/12 planted nonsynonymous recovery |
+| **CRISPR off-target safety** | Lossless k-mer index parity vs. exhaustive scan, exact coordinate/mismatch detection on planted decoys |
+| **Population rescue** | Paired-seed dominance of optimal pairing over random mating (`5/5` seeds) and realised-$N_e$ Wright-Fisher sanity checks |
+| **Habitat & connectivity** | Zero-change parity, unsurveyed (`null`/`"unknown"`) preservation, exhaustive 512-map `3 × 3` Tarjan vs. BFS parity, bridge split/restore, unreachable barrier handling |
+| **Inspector & export** | IUPAC FASTA validation, offline copilot fallback without keys, sequence sanitization before external AI calls, and export asset checks |
 
-## Honest scope
-
-- `data/` holds **synthetic fixtures with planted ground truth**, generated by
-  `scripts/make_fixtures.py` — **not** NCBI downloads, and nothing claims otherwise.
-  Planted truth is what makes a "12/12 recovered" claim auditable. Judge-supplied
-  FASTA runs through the identical code path.
-- On-target and specificity scores are **transparent declared-weight
-  reimplementations of the published model form** — not Doench Rule Set 2, not the
-  published CFD matrix. They rank guides on a given input and are not calibrated to
-  experimental cutting efficiency.
-- Habitat terrain is **generated, not surveyed**. The scoring code transfers to real
-  rasters unchanged; the inputs do not.
-- Demographic rates are user inputs, not measured values for any species.
-
-This is a prototype for conservation staff and a decision-support tool, not a
-validated scientific instrument. Nothing here should drive a laboratory or field
-decision without wet-lab validation.
+See [`EVAL_REPORT.md`](EVAL_REPORT.md) and [`docs/DECISIONS.md`](docs/DECISIONS.md) for measured runs, environment specs, and trade-offs.
 
 ---
 
-## Documentation
+## Privacy & operational safety
 
-| Document | What it covers |
-|---|---|
-| [`EVAL_REPORT.md`](EVAL_REPORT.md) | Measured benchmarks, gates, baselines, honest gaps |
-| [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) | System blueprint |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Why each engineering choice was made |
-| [`docs/BUILD_PLAN_1230.md`](docs/BUILD_PLAN_1230.md) | Build plan and teammate onboarding |
-| [`docs/dreamon/harness/CONTRACT.md`](docs/dreamon/harness/CONTRACT.md) | The module contract |
-| [`docs/TEAM_GUIDE.md`](docs/TEAM_GUIDE.md) | How to add a module without collisions |
+- **Keep sensitive data out of Git:** Use the provided synthetic examples for public demos; never commit private wildlife coordinates, restricted genomic datasets, or personal credentials.
+- **Review `.runs/` before sharing:** Saved runs in `.runs/` persist full input payloads and results locally (ignored via `.gitignore`).
+- **Optional external services:** Core workbench calculations (`pipeline`, `genomics`, `crispr`, `population`, `habitat`, `critical_habitat`, `corridor`, `run_eval.py`) make **zero network calls**. Only the optional **Inspector** features (`POST /api/copilot` when `GEMINI_API_KEY` is configured in `.env`, and `GET /api/evidence` querying Europe PMC) contact external APIs—raw DNA sequences are stripped by `sanitize_context_for_ai()` before copilot calls, and both paths fall back cleanly offline.
+- **Secret hygiene:** Copy [`.env.example`](.env.example) to `.env` locally for optional keys; never commit `.env` or hardcode keys in client JS.
+- **Startup troubleshooting:** Ensure your working directory contains `server.py`, your target virtual environment (`numpy`) is active, and port `8765` (or `8766` for `critical_habitat` preview) is free.
+
+---
+
+## Limitations
+
+- **Synthetic cached benchmarks:** `data/` contains deterministic synthetic sequences with planted truth and generated terrain so recovery claims are mathematically auditable; real species workflows require validated field/reference datasets.
+- **Declared-weight CRISPR scoring:** On-target and specificity models transparently reimplement the published *form* of position/sequence scoring with declared weights rather than experimental Doench Rule Set 2 or CFD lookup matrices; no guide should enter wet-lab use on these scores alone.
+- **Population & scale bounds:** Default inbreeding depression (`0.5` lethal equivalents) and 60 kb scanned loci are simplified planning models; real genomes carry orders of magnitude more potential off-target sites.
+- **Static spatial grids:** Habitat, critical-habitat, and corridor grids evaluate static 4-/8-neighbor snapshots without modeling seasonal migration, land ownership, road mitigation costs, or species-specific dispersal behavior.
+
+---
+
+## Team contributions
+
+| Workstream | Contributor | Record |
+| --- | --- | --- |
+| Core 4-stage workbench (`pipeline`, `genomics`, `crispr`, `population`, `habitat`), server, evaluation harness & benchmarks | Atharv Chaskar | [Main commit history](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON/commits/main/) |
+| Least-cost wildlife corridor & connectivity planner (`features/corridor/`) | prathamesh | [PR #1](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON/pull/1) |
+| Genomic inspector, scientific copilot, Europe PMC evidence & PDF export (`features/inspector/`) | Vedarth Joshi | [PR #2](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON/pull/2) |
+| Interactive critical habitat detector via Tarjan's algorithm (`features/critical_habitat/`) | NickXBT | [PR #3](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON/pull/3) |
+
+---
+
+## Additional documentation
+
+- [`EVAL_REPORT.md`](EVAL_REPORT.md) — One-page quantitative evaluation, baselines, and gap audit
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — Architecture & modeling trade-offs
+- [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) — Coupled SDG-02 system blueprint
+- [`docs/dreamon/harness/CONTRACT.md`](docs/dreamon/harness/CONTRACT.md) — Module request/result envelope contract
+- [`TEAMMATES.md`](TEAMMATES.md) · [`docs/TEAM_GUIDE.md`](docs/TEAM_GUIDE.md) — Teammate onboarding & conflict-free workflow
+- [`docs/corridor/EXPLAIN.md`](docs/corridor/EXPLAIN.md) · [`docs/critical_habitat/EXPLAIN.md`](docs/critical_habitat/EXPLAIN.md) · [`docs/inspector/EXPLAIN.md`](docs/inspector/EXPLAIN.md) — Feature deep-dives
