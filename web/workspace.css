@@ -5,10 +5,21 @@
   --title:#193e28; --cream:#eff1d5; --shadow:5px 5px 0 var(--key);
   --font-display:"Poppins", "Segoe UI", sans-serif;
   --accent:#106553;
+  /* The figure inks. biovis.js and charts.js draw with --series-1, which
+     theme.css sets to an electric blue for the earlier palette - unset here,
+     the DNA helix rendered bright blue inside a green interface. They are
+     restated in this theme's own colours so a figure never arrives in the
+     colours of a palette the page is no longer using. */
+  --series-1:#106553;
+  --series-2:#b4610f;
+  --series-3:#2f6f8f;
+  --rung:#cfe0d6;
 }
 :root[data-theme="dark"] {
   --paper:#071e1c; --panel:#12312d; --cream:#204238; --title:#d4ef70;
   --key:#041914; --accent:#93e6c4; --surface:#12312d; --surface-1:#12312d;
+  --series-1:#7fd3b2; --series-2:#e0905a; --series-3:#8ab9d6;
+  --rung:#2a4a43;
   --surface-2:#204238; --text-primary:#f9fafb; --text-secondary:#c4dcd1;
 }
 body, .shell {background:var(--paper); color:var(--ink)}

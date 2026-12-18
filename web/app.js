@@ -574,6 +574,16 @@ function showResult(run) {
     host.appendChild(stagger(mapPlate(pair, m.pairHead || ["Before", "After"]), 3));
   }
 
+  // The three answers a judge asked for, ABOVE the evidence fold.
+  //
+  // They were all being computed and all being hidden: the verdict against
+  // published thresholds, the evidence tiers, and what the run excluded were
+  // reaching the page only inside the collapsed evidence section, and nobody
+  // opens that unprompted. A result that answers the question and does not
+  // show the answer has not answered it.
+  const ans = answersPanel(run);
+  if (ans) host.appendChild(stagger(ans, 3));
+
   const details = evidence(run, S.view === "food" ? [] : pair);
   if (run.feature === "habitat") details.append(plainAnswer(run));
   details.append(labBriefing(run));
@@ -1504,4 +1514,100 @@ async function renderBrowser(host) {
       + ". Every other view is unaffected."));
     mountPoint.appendChild(b);
   }
+}
+
+
+/* ------------------------------------------------------------------ *
+ * The answers panel.
+ *
+ * Three things, each one sentence, each linking into the evidence for the
+ * detail: whether the result meets a published criterion, how strong the
+ * evidence behind its findings is, and what the run left out.
+ *
+ * Deliberately a summary and not a copy. The full tables stay in the
+ * evidence section; what belongs above the fold is the sentence a reader
+ * needs in order to decide whether to open it.
+ * ------------------------------------------------------------------ */
+
+function answersPanel(run) {
+  const items = [];
+
+  // 1. Is this acceptable? - verdicts against published thresholds.
+  const vt = (run.tables || []).find((t) =>
+    /verdict/i.test(String(t.label || t.id || "")));
+  if (vt && vt.rows && vt.rows.length) {
+    const cols = (vt.columns || []).map((c) => String(c).toLowerCase());
+    const vi = cols.findIndex((c) => c.includes("verdict"));
+    const vals = vi < 0 ? [] : vt.rows.map((r) => String(r[vi] ?? "")).filter(Boolean);
+    const fails = vals.filter((v) => v === "FAILS").length;
+    const marg = vals.filter((v) => v === "MARGINAL").length;
+    const ok = vals.filter((v) => v === "ACCEPTABLE").length;
+    if (vals.length) {
+      const tone = fails ? "bad" : (marg ? "warn" : "good");
+      const text = fails
+        ? `${fails} of ${vals.length} published criteria are not met. This `
+          + `would not be accepted as it stands.`
+        : marg
+          ? `All criteria met, but ${marg} sits within 10% of its limit.`
+          : `All ${ok} published criteria are met.`;
+      items.push(["Is this acceptable?", text, tone,
+                  "Judged against published thresholds, each cited in the evidence."]);
+    }
+  }
+
+  // 2. How strong is the evidence? - variant tiers.
+  const tt = (run.tables || []).find((t) =>
+    /evidence tier/i.test(String(t.label || t.id || "")));
+  if (tt && tt.rows && tt.rows.length) {
+    const by = {};
+    for (const r of tt.rows) by[String(r[0])] = Number(r[1]) || 0;
+    const total = Object.values(by).reduce((a, b) => a + b, 0);
+    const strong = by.STRONG || 0;
+    const unc = by.UNCERTAIN || 0;
+    if (total) {
+      items.push(["How strong is the evidence?",
+                  `${strong} difference${strong === 1 ? "" : "s"} carry strong `
+                  + `evidence; ${unc} of ${total} are of uncertain significance, `
+                  + `which is the expected outcome.`,
+                  strong ? "warn" : "neutral",
+                  "Evidence tiers, not predictions about an animal."]);
+    }
+  }
+
+  // 3. What was left out? - the eligibility report.
+  const elig = run.eligibility || {};
+  const excluded = (elig.excluded || []).filter((e) => Number(e.removed) > 0);
+  if ((elig.included || []).length || (elig.excluded || []).length) {
+    const text = excluded.length
+      ? "Excluded: " + excluded.slice(0, 3)
+          .map((e) => `${e.removed} ${e.unit || "items"} by ${e.id}`)
+          .join(", ") + (excluded.length > 3 ? ", and more" : "") + "."
+      : "Every criterion was declared, and none of them removed anything.";
+    items.push(["What was left out?", text, "neutral",
+                "Declared before the run, not chosen after seeing the answer."]);
+  }
+
+  if (!items.length) return null;
+
+  const box = el("section", "answers");
+  box.appendChild(el("h2", "answers-h", "What this result says"));
+  const grid = el("div", "answers-grid");
+  for (const [q, a, tone, note] of items) {
+    const c = el("div", `answer-card tone-${tone}`);
+    c.appendChild(el("h3", null, q));
+    c.appendChild(el("p", null, a));
+    c.appendChild(el("p", "answer-note", note));
+    grid.appendChild(c);
+  }
+  box.appendChild(grid);
+
+  const more = el("button", "btn");
+  more.type = "button";
+  more.textContent = "Open the evidence behind these";
+  more.addEventListener("click", () => {
+    const d = $("evidence");
+    if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  box.appendChild(more);
+  return box;
 }
