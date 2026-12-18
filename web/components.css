@@ -1,0 +1,579 @@
+/* =====================================================================
+ * DREAMON — components
+ *
+ * Layered after styles.css so the existing class names keep working and
+ * only their surface treatment changes. Nothing here introduces a new
+ * class the markup does not already use, except where noted.
+ * ===================================================================== */
+
+/* ---------------------------------------------------------------- shell */
+
+.shell { background: var(--canvas); }
+
+.topbar {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: saturate(1.6) blur(12px);
+  -webkit-backdrop-filter: saturate(1.6) blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar-brand, .brandmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.brandsub {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  max-width: 30ch;
+}
+
+.rail {
+  background: var(--canvas);
+  border-right: 1px solid var(--line);
+}
+
+.railgroup h2 {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: var(--s-5) 0 var(--s-2);
+}
+
+/* A rail item is a quiet row until it is the current one, when a single
+   accent bar marks it. Hover lifts nothing — only the surface changes —
+   because a navigation list that moves is hard to aim at. */
+.nav-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-input);
+  padding: var(--s-2) var(--s-3) var(--s-2) var(--s-4);
+  margin-bottom: 1px;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.nav-item .sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+.nav-item:hover { background: var(--subtle); color: var(--ink); }
+.nav-item[aria-current="true"] {
+  background: var(--accent-tint);
+  color: var(--ink);
+  font-weight: 500;
+}
+.nav-item[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 7px; bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ----------------------------------------------------------- typography */
+
+.viewhead { margin-bottom: var(--s-6); }
+.viewhead h1 {
+  font-size: var(--text-3xl);
+  letter-spacing: -0.035em;
+  margin-bottom: var(--s-3);
+}
+.lede {
+  font-size: var(--text-lg);
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: var(--reading);
+}
+
+/* ---------------------------------------------------------------- cards */
+
+.answer, .briefing, .bioplate, .presets, .qgroup {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.answer   { padding: var(--s-5); margin-bottom: var(--s-5); }
+.briefing { padding: var(--s-5) var(--s-6); border-left: 2px solid var(--accent); }
+.bioplate { padding: var(--s-4) var(--s-5); }
+.presets  { padding: var(--s-4) var(--s-5); background: var(--surface-2); }
+
+.briefing-h, .bioplate-title, .sec-h, .presets label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* The one sentence a reader should take away is set in display type at
+   reading width. Everything else on the card is support. */
+.briefing-q {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  color: var(--ink);
+  max-width: var(--reading);
+  margin: var(--s-3) 0 var(--s-5);
+  text-wrap: balance;
+}
+
+/* --------------------------------------------------------------- buttons */
+
+.btn, button.primary, .ghost, .qcopy {
+  font: inherit;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-btn);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+button.primary, .btn-primary {
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+  padding: var(--s-2) var(--s-5);
+  font-weight: 500;
+}
+button.primary:hover, .btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  transform: translateY(-1px);
+}
+button.primary:active { transform: none; }
+button.primary:disabled {
+  background: var(--subtle);
+  border-color: var(--line);
+  color: var(--ink-3);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn, .ghost {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  padding: var(--s-2) var(--s-4);
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:hover, .ghost:hover {
+  background: var(--subtle);
+  border-color: var(--ink-3);
+  transform: translateY(-1px);
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.dt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.dt th {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  text-align: left;
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+.dt td {
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  vertical-align: top;
+}
+.dt tbody tr:last-child td { border-bottom: 0; }
+.dt tbody tr { transition: background var(--dur) var(--ease); }
+.dt tbody tr:hover { background: var(--accent-tint); }
+.dt td.mono, .mono { font-family: var(--font-mono); font-size: var(--text-xs); }
+
+/* ---------------------------------------------------------- measurements */
+
+/* A measured number is the loudest thing on its row, and its unit is not.
+   Setting the unit smaller and lighter stops it competing with the value. */
+.metric-value {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.metric-unit  { font-size: var(--text-sm); color: var(--ink-3); margin-left: 3px; font-weight: 400; }
+.metric-label { font-size: var(--text-xs); color: var(--ink-2); }
+
+/* An unknown value must never read as a measurement. It is set in the
+   muted ink and italicised so it cannot be mistaken for a figure. */
+.unknown, [data-unknown="true"] {
+  color: var(--ink-3);
+  font-style: italic;
+  font-variant-numeric: normal;
+}
+
+/* --------------------------------------------------------------- status */
+
+.tag, .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px var(--s-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+}
+.tag-good     { background: var(--good-bg);     color: var(--good);     border-color: currentColor; }
+.tag-warning  { background: var(--warning-bg);  color: var(--warning);  border-color: currentColor; }
+.tag-critical { background: var(--critical-bg); color: var(--critical); border-color: currentColor; }
+
+/* ----------------------------------------------------------------- code */
+
+.codeblock, pre.codeblock {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.65;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: var(--s-4);
+  color: var(--ink);
+  overflow-x: auto;
+}
+
+/* ------------------------------------------------------------ questions */
+
+.qcopy {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  color: var(--ink);
+  padding: var(--s-3) var(--s-4);
+  line-height: 1.55;
+}
+.qcopy:hover { background: var(--accent-tint); transform: translateX(2px); }
+.qcopy.copied { border-left-color: var(--good); }
+.qtool { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
+
+/* ----------------------------------------------------------- provenance */
+
+/* The provenance line is deliberately the quietest text on the page. It
+   must be present on every result — it is what makes a figure checkable —
+   but it is for the reader who goes looking, not for the one skimming. */
+.prov, .tiny {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  word-break: break-all;
+}
+.muted { color: var(--ink-3); }
+
+/* --------------------------------------------------------------- inputs */
+
+input[type="text"], input[type="number"], textarea, select {
+  font: inherit;
+  font-size: var(--text-sm);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-input);
+  padding: var(--s-2) var(--s-3);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+textarea { font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.6; resize: vertical; }
+
+/* -------------------------------------------------------------- banners */
+
+.banner {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius-card);
+  padding: var(--s-4) var(--s-5);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.banner b { color: var(--ink); font-weight: 600; }
+.banner.err { border-left-color: var(--critical); }
+.warn { color: var(--critical); }
+
+/* ----------------------------------------------------------------- misc */
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  background: var(--accent);
+  color: #fff;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius-btn);
+  z-index: 100;
+}
+.skip:focus { left: var(--s-4); top: var(--s-4); }
+
+.simlabel {
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-radius: var(--radius-pill);
+  padding: 3px var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+/* --------------------------------------------- sequence browser layout */
+
+/* These classes come from web/inspector.js, which was written as its own
+   screen before the shell was unified. Rather than rewrite that module,
+   its layout is given here in the shared design language. */
+.inspector-shell { display: grid; gap: var(--s-5); }
+
+.inspector-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+@media (max-width: 1040px) {
+  .inspector-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.inspector-col { display: grid; gap: var(--s-5); min-width: 0; }
+
+.inspector-col .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--s-5);
+  min-width: 0;
+}
+.inspector-col .card h3 { margin-top: 0; }
+.inspector-col .note {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  line-height: 1.55;
+  margin-top: var(--s-1);
+}
+
+/* The sequence itself. Monospace, tabular, and selectable — a reader
+   must be able to copy a stretch out and paste it somewhere else. */
+.seq, .sequence-viewer, .viewer-seq {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.9;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+  user-select: text;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  padding: var(--s-3);
+  max-height: 320px;
+  overflow: auto;
+}
+
+.inspector-banner { grid-column: 1 / -1; }
+
+/* Printed report: screen chrome goes away, ink stays. */
+.print-only { display: none; }
+@media print {
+  .rail, .topbar, .skip, button { display: none !important; }
+  .print-only { display: block; }
+  body { background: #fff; }
+  .answer, .briefing, .bioplate, .dt { break-inside: avoid; }
+}
+
+/* =====================================================================
+ * Bento overview
+ *
+ * An asymmetric grid is the right form for a landing screen here because
+ * the things on it are genuinely not equal: one card starts the whole
+ * pipeline, a few report standing figures, and the rest are doors into
+ * individual labs. Giving them equal boxes would flatten that hierarchy
+ * and make the reader hunt for the primary action.
+ *
+ * Twelve columns, dense packing, and spans that collapse to one column
+ * on a phone in the same reading order.
+ * ===================================================================== */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: var(--s-4);
+  margin: var(--s-5) 0 var(--s-7);
+}
+
+.bento-card {
+  position: relative;
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  overflow: hidden;
+  transition:
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+
+/* Only cards that actually go somewhere respond to the pointer. A card
+   that lifts but does nothing is a promise the interface does not keep. */
+button.bento-card, a.bento-card { cursor: pointer; }
+button.bento-card:hover, a.bento-card:hover {
+  border-color: var(--ink-3);
+  transform: translateY(-2px);
+}
+button.bento-card:active { transform: none; }
+
+.bento-wide  { grid-column: span 8; }
+.bento-full  { grid-column: span 12; }
+.bento-third { grid-column: span 4; }
+.bento-half  { grid-column: span 6; }
+.bento-tall  { grid-row: span 2; }
+
+@media (max-width: 1100px) {
+  .bento-wide, .bento-half { grid-column: span 12; }
+  .bento-card, .bento-third { grid-column: span 6; }
+}
+@media (max-width: 680px) {
+  .bento { gap: var(--s-3); }
+  .bento-card, .bento-third, .bento-half, .bento-wide, .bento-full { grid-column: span 12; }
+  .bento-tall { grid-row: auto; }
+}
+
+/* The hero carries the one action that matters. It is the only card that
+   takes the accent as a surface, which is what makes it the primary. */
+.bento-hero {
+  grid-column: span 8;
+  grid-row: span 2;
+  background:
+    radial-gradient(120% 140% at 0% 0%, var(--accent-tint) 0%, transparent 58%),
+    var(--surface);
+  border-color: var(--line-strong);
+  justify-content: space-between;
+}
+@media (max-width: 1100px) { .bento-hero { grid-column: span 12; grid-row: auto; } }
+
+.bento-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.bento-title {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+.bento-hero .bento-title { font-size: var(--text-3xl); letter-spacing: -0.035em; }
+.bento-body {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 0;
+  max-width: 54ch;
+}
+
+/* A statistic card leads with the number, because that is what the card
+   is for. The label sits under it, not over it. */
+.bento-stat {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+.bento-stat .unit { font-size: var(--text-md); color: var(--ink-3); margin-left: 4px; font-weight: 400; }
+.bento-sub { font-size: var(--text-xs); color: var(--ink-3); line-height: 1.5; }
+
+.bento-foot {
+  margin-top: auto;
+  padding-top: var(--s-3);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* The arrow is the affordance: it slides on hover so the card reads as a
+   door rather than a panel. */
+.bento-go {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--accent);
+  transition: transform var(--dur) var(--ease);
+}
+button.bento-card:hover .bento-go, a.bento-card:hover .bento-go { transform: translateX(3px); }
+
+.bento-accent { border-left: 2px solid var(--accent); }
+.bento-rule { height: 1px; background: var(--line); margin: var(--s-2) 0; }
+
+/* A thin sparkline sits at the foot of a card without a frame around it. */
+.bento-spark { display: block; width: 100%; height: 34px; overflow: visible; }

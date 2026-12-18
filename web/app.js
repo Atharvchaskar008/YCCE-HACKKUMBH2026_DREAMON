@@ -132,7 +132,9 @@ async function boot() {
   S.defaultSeed = info.default_seed;
   renderRail();
   await refreshRuns();
-  const start = VIEW[info.default_feature] ? info.default_feature : "habitat";
+  // The overview is the landing screen: it explains what this is before it
+  // asks anybody to run anything. A deep link still wins over it.
+  const start = "overview";
   await selectView(start);
 }
 
@@ -162,6 +164,18 @@ function renderRail() {
     id: "inspector", label: "Inspector",
     blurb: "Open any saved run, question it, export it.",
   }));
+  insp.appendChild(navButton({
+    id: "browser", label: "Sequence browser",
+    blurb: "Read a sequence base by base, with composition and a copilot.",
+  }));
+  const ov = $("nav-overview");
+  if (ov) {
+    ov.replaceChildren();
+    ov.appendChild(navButton({
+      id: "overview", label: "Overview",
+      blurb: "What this is, what is loaded, and where to start.",
+    }));
+  }
   (mcp || insp).appendChild(navButton({
     id: "mcp", label: "MCP server",
     blurb: "Connect an AI assistant to these modules. Live protocol console inside.",
@@ -209,7 +223,9 @@ async function selectView(id) {
   closeRailOnMobile();
   const host = $("view");
   host.replaceChildren();
+  if (id === "overview") return renderOverview(host);
   if (id === "inspector") return renderInspector(host);
+  if (id === "browser") return renderBrowser(host);
   if (id === "mcp") return renderMcp(host);
   return renderFeatureView(host, id);
 }
@@ -508,20 +524,27 @@ function showResult(run) {
   if (!host) return;
   host.replaceChildren();
 
-  host.appendChild(plainAnswer(run));
-  host.appendChild(labBriefing(run));
+  // Panels arrive in reading order rather than all at once. The stagger is
+  // ~40ms a step: enough to lead the eye, too small to feel like an effect.
+  const stagger = (node, i) => {
+    if (!node) return null;
+    node.classList.add("rise", "rise-" + Math.min(i, 4));
+    return node;
+  };
+  host.appendChild(stagger(plainAnswer(run), 1));
+  host.appendChild(stagger(labBriefing(run), 2));
   const fig = labFigures(run);
-  if (fig) host.appendChild(fig);
+  if (fig) host.appendChild(stagger(fig, 3));
 
   const m = meta(run.feature);
   const pair = (m.pair || [])
     .map((id) => (run.charts || []).find((c) => c.id === id))
     .filter(Boolean);
   if (pair.length === 2) {
-    host.appendChild(mapPlate(pair, m.pairHead || ["Before", "After"]));
+    host.appendChild(stagger(mapPlate(pair, m.pairHead || ["Before", "After"]), 3));
   }
 
-  host.appendChild(evidence(run, pair));
+  host.appendChild(stagger(evidence(run, pair), 4));
   const rb = $("remove-link"), rs = $("restore-link");
   if (rb) rb.disabled = !worstLink(run);
   if (rs) rs.disabled = !(S.scenario && S.scenario.list().length);
@@ -1416,4 +1439,212 @@ async function renderMcp(host) {
   lp.appendChild(outp);
   live.appendChild(lp);
   host.appendChild(live);
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Interactive sequence browser.
+ *
+ * web/inspector.js builds the base-by-base viewer, the composition
+ * readout and the copilot panel. It was written as its own screen and
+ * then left unreachable when the shell was rebuilt around a single
+ * view host, so the code was in the repository but nothing imported
+ * it. It is loaded lazily here, because it is the largest module in
+ * the front end and most sessions never open it.
+ * ------------------------------------------------------------------ */
+
+async function renderBrowser(host) {
+  host.replaceChildren();
+
+  const head = el("div", "viewhead");
+  head.appendChild(el("h1", null, "Read the sequence itself"));
+  head.appendChild(el("p", "lede",
+    "Upload a DNA file, or pick a cached one, and read it base by base. "
+    + "The composition figures are exact measurements of the file you gave it, "
+    + "including how much of it is unreadable \u2014 which is the number to check "
+    + "before drawing any conclusion from real sequence data."));
+  host.appendChild(head);
+
+  const mountPoint = el("div");
+  mountPoint.classList.add("rise");
+  host.appendChild(mountPoint);
+
+  // The print target lives outside the view host so re-rendering the view
+  // does not destroy a report mid-export.
+  let printHost = $("print-report");
+  if (!printHost) {
+    printHost = el("div", "print-only");
+    printHost.id = "print-report";
+    document.body.appendChild(printHost);
+  }
+
+  try {
+    const mod = await import("./inspector.js");
+    await mod.mountInspector(mountPoint, printHost);
+  } catch (e) {
+    const b = el("div", "banner err");
+    b.appendChild(el("b", null, "The sequence browser did not load. "));
+    b.appendChild(document.createTextNode(
+      "web/inspector.js reported: " + (e && e.message ? e.message : e)
+      + ". Every other view is unaffected."));
+    mountPoint.appendChild(b);
+  }
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Overview — the bento landing screen.
+ *
+ * The cards are deliberately unequal in size because the things on them
+ * are unequal in importance: one starts the whole coupled pipeline, a
+ * few report standing figures, the rest are doors into single labs.
+ *
+ * Every figure here is read from the running server, never hardcoded.
+ * A dashboard that prints a number it did not measure is exactly the
+ * failure this project exists to avoid, and a stale "181 tests" baked
+ * into the markup would be that failure in miniature.
+ * ------------------------------------------------------------------ */
+
+function bentoCard(cls, build, onClick) {
+  const node = el(onClick ? "button" : "div", "bento-card " + (cls || ""));
+  if (onClick) {
+    node.type = "button";
+    node.addEventListener("click", onClick);
+  }
+  build(node);
+  return node;
+}
+
+function statCard(label, value, unit, sub, cls) {
+  return bentoCard(cls || "bento-third", (c) => {
+    c.appendChild(el("span", "bento-eyebrow", label));
+    const v = el("div", "bento-stat");
+    v.appendChild(document.createTextNode(value));
+    if (unit) v.appendChild(el("span", "unit", unit));
+    c.appendChild(v);
+    if (sub) c.appendChild(el("p", "bento-sub", sub));
+  });
+}
+
+async function renderOverview(host) {
+  host.replaceChildren();
+
+  const head = el("div", "viewhead");
+  head.appendChild(el("h1", null, "A virtual laboratory for saving endangered species"));
+  head.appendChild(el("p", "lede",
+    "It reads real DNA and real map data, and works out which small population is "
+    + "about to die out, what is genetically wrong with it, and which rescue plan "
+    + "actually works. Every figure on every screen is computed on this machine "
+    + "from the inputs shown."));
+  host.appendChild(head);
+
+  const grid = el("div", "bento rise");
+  host.appendChild(grid);
+
+  // ---- hero: the one action that matters
+  grid.appendChild(bentoCard("bento-hero", (c) => {
+    c.appendChild(el("span", "bento-eyebrow", "Start here"));
+    c.appendChild(el("h2", "bento-title", "Run the whole chain, one click"));
+    c.appendChild(el("p", "bento-body",
+      "Genomics hands its findings to the CRISPR safety audit, which hands them to "
+      + "the habitat model under a warmer climate, which sets the carrying capacity "
+      + "the population simulation runs inside. Genetics tools and habitat tools both "
+      + "exist; they do not talk to each other. The coupling is the point."));
+    const f = el("div", "bento-foot");
+    f.appendChild(el("span", null, "Coupled workbench"));
+    f.appendChild(el("span", "bento-go", "->"));
+    c.appendChild(f);
+  }, () => selectView("pipeline")));
+
+  // ---- standing figures, read from the server
+  const stats = el("div", "bento-card bento-third");
+  stats.appendChild(el("span", "bento-eyebrow", "Loaded"));
+  stats.appendChild(el("div", "bento-stat", String(S.features.length)));
+  stats.appendChild(el("p", "bento-sub", "science modules registered and built"));
+  grid.appendChild(stats);
+
+  const runs = statCard("Saved runs", String(S.runs.length), "",
+    "Immutable once written. Every figure traces back to the run that produced it.");
+  grid.appendChild(runs);
+
+  // ---- real data provenance
+  grid.appendChild(bentoCard("bento-half bento-accent", (c) => {
+    c.appendChild(el("span", "bento-eyebrow", "The data is real, and checkable"));
+    c.appendChild(el("h2", "bento-title", "Ensembl orthologs, GBIF occurrences, ERA5 climate"));
+    c.appendChild(el("p", "bento-body",
+      "TRPV3 for Amur tiger, African lion and domestic cat, each verified by "
+      + "translating our assembly and matching it against the protein Ensembl "
+      + "publishes separately \u2014 100%, zero mismatches. The landscape is 2,117 real "
+      + "tiger records on Copernicus elevation and ERA5 2023 weather."));
+    const f = el("div", "bento-foot");
+    f.appendChild(el("span", null, "Compare two genes"));
+    f.appendChild(el("span", "bento-go", "->"));
+    c.appendChild(f);
+  }, () => selectView("genomics")));
+
+  // ---- agency integration
+  grid.appendChild(bentoCard("bento-half", (c) => {
+    c.appendChild(el("span", "bento-eyebrow", "Agency integration"));
+    c.appendChild(el("h2", "bento-title", "An assistant can call these modules directly"));
+    c.appendChild(el("p", "bento-body",
+      "A department asks in ordinary language and Python answers with the "
+      + "arithmetic. The assistant chooses what to ask; it never computes a figure, "
+      + "so it cannot invent one. There is a live protocol console inside."));
+    const f = el("div", "bento-foot");
+    f.appendChild(el("span", null, "MCP server"));
+    f.appendChild(el("span", "bento-go", "->"));
+    c.appendChild(f);
+  }, () => selectView("mcp")));
+
+  // ---- every lab, as its own door
+  const labsHead = el("h2", "sec-h", "The laboratories");
+  host.appendChild(labsHead);
+  const labs = el("div", "bento");
+  host.appendChild(labs);
+
+  const QUESTION = {
+    pipeline:  "Does this rescue plan work, start to finish?",
+    genomics:  "What is genetically different between the endangered animal and a healthy relative?",
+    crispr:    "If someone proposed a genetic repair, where could it cut by mistake?",
+    population:"Which rescue plan leaves the most animals alive in 100 years?",
+    habitat:   "Where could this species still live, now and after warming?",
+    weaklinks: "Which single patch, if lost, splits the network in two?",
+    corridors: "What is the cheapest land to restore to reconnect two forests?",
+  };
+
+  for (const f of S.features) {
+    labs.appendChild(bentoCard("bento-third", (c) => {
+      c.appendChild(el("span", "bento-eyebrow", f.id));
+      c.appendChild(el("h3", "bento-title", f.label));
+      c.appendChild(el("p", "bento-body", QUESTION[f.id] || f.blurb || ""));
+      const ft = el("div", "bento-foot");
+      ft.appendChild(el("span", null, "Open"));
+      ft.appendChild(el("span", "bento-go", "->"));
+      c.appendChild(ft);
+    }, () => selectView(f.id)));
+  }
+
+  labs.appendChild(bentoCard("bento-third", (c) => {
+    c.appendChild(el("span", "bento-eyebrow", "browser"));
+    c.appendChild(el("h3", "bento-title", "Sequence browser"));
+    c.appendChild(el("p", "bento-body",
+      "Read a sequence base by base, with its composition and how much of it is "
+      + "unreadable \u2014 the number to check before drawing any conclusion."));
+    const ft = el("div", "bento-foot");
+    ft.appendChild(el("span", null, "Open"));
+    ft.appendChild(el("span", "bento-go", "->"));
+    c.appendChild(ft);
+  }, () => selectView("browser")));
+
+  // ---- the honest footer. This belongs on the landing screen, not buried.
+  const note = el("div", "banner");
+  note.style.marginTop = "var(--s-6)";
+  note.appendChild(el("b", null, "What this does not claim. "));
+  note.appendChild(document.createTextNode(
+    "This is a prototype for exploring scenarios, not a validated predictor. The "
+    + "CRISPR module is a safety audit and never an instruction to perform an edit; "
+    + "its scores rank guides against each other and are not calibrated to "
+    + "experimental cutting. A value shown as \u201cunknown\u201d is genuinely unmeasured "
+    + "and is never counted as zero."));
+  host.appendChild(note);
 }

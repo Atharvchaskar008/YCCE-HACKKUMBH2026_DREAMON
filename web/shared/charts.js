@@ -119,8 +119,26 @@ function drawLine(host, chart) {
   chart.series.forEach((s, i) => {
     const color = seriesColor(i);
     const d = (s.points || []).map((p, j) => `${j ? "L" : "M"}${px(p[0]).toFixed(2)} ${py(p[1]).toFixed(2)}`).join(" ");
-    el("path", { d, fill: "none", stroke: color, "stroke-width": 2,
-      "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+    // The line draws itself once, left to right, in the direction the data
+    // runs. This is the only animation in the charts that carries meaning:
+    // it reads the series as a path through time rather than a static shape.
+    // The dash length is the path's own length, measured after insertion, so
+    // the reveal is even regardless of how long the series is. Series after
+    // the first start fractionally later, so they separate rather than race.
+    const path = el("path", { d, fill: "none", stroke: color, "stroke-width": 2,
+      "stroke-linejoin": "round", "stroke-linecap": "round",
+      "data-draw": "", "data-series": String(i) }, svg);
+    try {
+      const len = path.getTotalLength();
+      if (len && Number.isFinite(len)) {
+        path.style.setProperty("--dash", len.toFixed(1));
+        path.style.animationDelay = (i * 110) + "ms";
+      }
+    } catch {
+      // getTotalLength can throw before layout in some engines; the path is
+      // already drawn correctly, it simply will not animate. That is fine.
+      path.removeAttribute("data-draw");
+    }
     // Direct end-label: identity never rests on colour alone, and this is the
     // relief the light-mode contrast WARN requires.
     const last = s.points[s.points.length - 1];
@@ -191,8 +209,13 @@ function drawBar(host, chart) {
           .textContent = "unknown";
         return;
       }
+      // Bars grow out of the baseline they are measured from, which is where
+      // the reader's eye already is. Each is a step behind the one above it,
+      // so a group reads top to bottom instead of arriving as a block.
       const rect = el("rect", { x: M.l, y, width: Math.max(0, px(v) - M.l), height: barH,
-        rx: 4, fill: seriesColor(i), style: "cursor:pointer" }, svg);
+        rx: 4, fill: seriesColor(i), style: "cursor:pointer",
+        "data-grow": "" }, svg);
+      rect.style.animationDelay = (Math.min(r, 12) * 45 + i * 20) + "ms";
       rect.addEventListener("mousemove", (e) =>
         showTip(e, `<div class="muted tiny">${c}</div><div>${s.name}: <b>${fmt(v)}</b></div>`));
       rect.addEventListener("mouseleave", hideTip);
