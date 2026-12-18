@@ -1,6 +1,7 @@
 """Structural connectivity under DREAMON's four-neighbour habitat model."""
 import json
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
+from itertools import combinations
 from pathlib import Path
 from time import perf_counter
 
@@ -56,17 +57,26 @@ def _validate(grid, payload):
                 or not all(_number(v, -180, 180) for v in b)
                 or not (b[0] < b[2] and -90 <= b[1] < b[3] <= 90)):
             raise ValueError("Supply [west, south, east, north] WGS84 bounds for a custom grid.")
-    removed = payload.get("removed", [])
-    if not isinstance(removed, list) or len(removed) > rows * cols:
-        raise ValueError("Provide a list of removed [row, column] cells.")
-    blocked = set()
-    for cell in removed:
+    removed, highway, crossings = (
+        _locations(payload.get(key, []), rows, cols, key)
+        for key in ("removed", "highway", "crossings")
+    )
+    if not crossings <= highway:
+        raise ValueError("Crossings must be on the simulated highway.")
+    return removed | highway, highway, crossings
+
+
+def _locations(cells, rows, cols, key):
+    if not isinstance(cells, list) or len(cells) > rows * cols:
+        raise ValueError(f"Provide a list of {key} [row, column] cells.")
+    locations = set()
+    for cell in cells:
         if (not isinstance(cell, list) or len(cell) != 2
                 or any(type(i) is not int for i in cell)
                 or not (0 <= cell[0] < rows and 0 <= cell[1] < cols)):
-            raise ValueError("Each removal must be an in-range zero-based [row, column].")
-        blocked.add(tuple(cell))
-    return blocked
+            raise ValueError(f"Each {key} entry must be an in-range zero-based [row, column].")
+        locations.add(tuple(cell))
+    return locations
 
 
 def _graph(grid, threshold):
@@ -147,34 +157,95 @@ def _loss(before, after):
     return round(100 * (before - after) / before, 4) if before else "unknown"
 
 
+def _connect(graph, blocked, crossings):
+    """Bypass a road cell between its surviving neighbours without adding habitat."""
+    if not crossings:
+        return graph
+    linked = graph.copy()
+    for cell in sorted(crossings):
+        banks = [v for v in graph[cell] if v not in blocked]
+        for a, b in combinations(banks, 2):
+            if b not in linked[a]:
+                linked[a] = [*linked[a], b]
+                linked[b] = [*linked[b], a]
+    return linked
+
+
+def _count_regions(graph, blocked):
+    """Independent BFS check on a trial graph."""
+    unseen = set(graph) - blocked
+    count = 0
+    while unseen:
+        count += 1
+        queue = deque([unseen.pop()])
+        while queue:
+            for v in graph[queue.popleft()]:
+                if v in unseen:
+                    unseen.remove(v)
+                    queue.append(v)
+    return count
+
+
+def _candidates(graph, blocked, roads, labels, sizes, rows, cols):
+    # With each connected region contracted to a single node, a crossing
+    # touching k distinct nodes replaces them with one connected group.
+    trials = []
+    for r, c in roads:
+        regions = {labels[v] for v in graph[r, c] if v in labels}
+        if len(regions) < 2:
+            continue
+        after = len(sizes) - len(regions) + 1
+        pairs = _pairs([sizes[i] for i in regions])
+        # Centrality is only a presentation tie-break, never a suitability score.
+        distance = (2*r + 1 - rows)**2 + (2*c + 1 - cols)**2
+        trials.append((after, -pairs, distance, r, c))
+    if not trials:
+        return []
+    trials.sort()
+    after, _, _, r, c = trials[0]
+    trial = _connect(graph, blocked, {(r, c)})
+    if _count_regions(trial, blocked) != after:
+        raise ValueError("Crossing verification failed. No recommendation available.")
+    ranked = []
+    for index, (after, negative_pairs, _, r, c) in enumerate(trials):
+        if index == 0 or trials[index - 1][:2] != (after, negative_pairs):
+            rank = index + 1
+        ranked.append([rank, r + 1, c + 1, len(sizes), after, -negative_pairs])
+    return ranked
+
+
 def run(payload: dict) -> dict:
     if not isinstance(payload, dict) or type(payload.get("seed", 0)) is not int:
         raise ValueError("Expected an object with an optional integer seed.")
-    if payload.keys() - {"seed", "grid", "demo", "habitat", "suitable_threshold", "bounds", "removed"}:
+    if payload.keys() - {"seed", "grid", "demo", "habitat", "suitable_threshold", "bounds",
+                         "removed", "highway", "crossings"}:
         raise ValueError("Unexpected parameter. See the Critical Habitat Detector input guide.")
     threshold = payload.get("suitable_threshold", 0.5)
     if not _number(threshold, 0.01, 0.99):
         raise ValueError("Suitability threshold must be between 0.01 and 0.99.")
     grid, source = _source(payload, threshold)
-    blocked = _validate(grid, payload)
+    blocked, highway, crossings = _validate(grid, payload)
     graph = _graph(grid, threshold)
     if not blocked.issubset(graph):
         raise ValueError("Only known suitable cells can be removed.")
 
     baseline = _tarjan(graph) if blocked else None
+    linked = _connect(graph, blocked, crossings)
     start = perf_counter()
-    labels, sizes, cuts = _tarjan(graph, blocked)
+    labels, sizes, cuts = _tarjan(linked, blocked)
     elapsed = round((perf_counter() - start) * 1000, 6)
     original, old_sizes, old_cuts = baseline or (labels, sizes, cuts)
 
-    # A surviving region has exactly one ancestor because the simulation
-    # only deletes nodes. Count splits even if another region disappears.
+    # A bypass follows a former habitat path within one original region.
+    # Count splits even if another region disappears.
     ancestors = {region: original[node] for node, region in labels.items()}
     children = Counter(ancestors.values())
     extra = sum(n - 1 for n in children.values())
     largest = max(sizes.values(), default=0)
     previous = max(old_sizes.values(), default=0)
     rows, cols = len(grid), len(grid[0])
+    candidates = _candidates(linked, blocked, highway - crossings, labels, sizes, rows, cols)
+    without = _count_regions(graph, blocked) if crossings else len(sizes)
     unknown = sum(x is None for line in grid for x in line)
     comparisons = [
         ("Suitable habitat", len(original), len(labels), "cells"),
@@ -182,9 +253,12 @@ def run(payload: dict) -> dict:
         ("Connected regions", len(old_sizes), len(sizes), "regions"),
         ("Largest region", previous, largest, "cells"),
     ]
+    sources = ["CH-S1", "CH-S2"]
+    if crossings:
+        sources.append("CH-S5")
     metrics = [
         {"id": f"CH-M{i}", "label": label, "value": after, "unit": unit, "kind": "count",
-         "note": f"Original {before}", "cites": ["CH-S1", "CH-S2"]}
+         "note": f"Original {before}", "cites": sources.copy()}
         for i, (label, before, after, unit) in enumerate(comparisons, 1)
     ]
     metrics.extend([
@@ -225,10 +299,23 @@ def run(payload: dict) -> dict:
                        "columns": ["West", "South", "East", "North"],
                        "rows": [list(payload["bounds"])]})
 
+    tables.extend([
+        {"id": "CH-T7", "label": "Highway footprint", "columns": ["Row", "Column", "Passage"],
+         "rows": [[r + 1, c + 1, "crossing" if (r, c) in crossings else "blocked"]
+                  for r, c in sorted(highway)]},
+        {"id": "CH-T8", "label": "Single-cell crossing candidates",
+         "columns": ["Rank", "Row", "Column", "Regions now", "Regions after", "Pairs reconnected"],
+         "rows": candidates},
+        {"id": "CH-T9", "label": "Connectivity across the same highway footprint",
+         "columns": ["Without crossings", "With current crossings", "Remaining splits"],
+         "rows": [[without, len(sizes), extra]]},
+    ])
     headline = (f"{source} · Suitable cells: {len(labels)}. Connected regions: {len(sizes)}. "
                 f"Single-cell cuts: {len(cuts)}.")
     if blocked:
-        headline += f" Cells blocked: {len(blocked)}. Additional fragments: {extra}."
+        headline += f" Cells blocked: {len(blocked - crossings)}. Additional fragments: {extra}."
+    if crossings:
+        headline += f" Simulated crossings: {len(crossings)}."
     return {
         "title": "Critical Habitat Detector", "headline": headline, "metrics": metrics,
         "tables": tables,
@@ -236,8 +323,10 @@ def run(payload: dict) -> dict:
                    chart("CH-C2", "Current region ID (0 outside)", lambda r, c: labels.get((r, c), 0))],
         "citations": [
             {"id": "CH-S1", "kind": "input", "label": source,
-             "value": f"{rows} × {cols}, HSI ≥ {threshold}, {unknown} unknown, {len(blocked)} blocked",
-             "detail": "CH-C1 holds suitability. Known suitable cells outside CH-C2 are blocked."},
+             "value": f"{rows} × {cols}, HSI ≥ {threshold}, {unknown} unknown, "
+                      f"{len(blocked)} excluded by simulation, {len(crossings)} crossings",
+             "detail": "CH-C1 holds suitability. Suitable cells outside CH-C2 are excluded from area. "
+                       "CH-T7 identifies road cells, including passable crossings."},
             {"id": "CH-S2", "kind": "computation", "label": "Four-neighbour DFS",
              "value": "https://epubs.siam.org/doi/abs/10.1137/0201010",
              "detail": "Tarjan (1972). Count DFS roots, their subtree sizes and cut vertices. "
@@ -249,14 +338,20 @@ def run(payload: dict) -> dict:
             {"id": "CH-S4", "kind": "computation", "label": "Current graph only",
              "value": "1,000 × perf_counter difference",
              "detail": "Iterative DFS and split sizes, excluding graph construction, sorting ranks and I/O."},
+            {"id": "CH-S5", "kind": "computation", "label": "Wildlife crossings",
+             "value": f"{len(crossings)} crossings, {without} → {len(sizes)} regions",
+             "detail": "CH-T8 ranks by regions merged, then surviving pairs reconnected. "
+                       "BFS checks the first candidate. CH-T9 compares the same road with crossings closed."},
         ],
         "assumptions": ["Equal-area cells. Movement can cross a shared side in either direction.",
                         "Unknown cells remain unsurveyed and cannot connect regions in this model.",
-                        "A simulated obstruction prevents all movement through the chosen cells."],
+                        "Removed cells and roads exclude habitat. A crossing links neighbours of a road cell "
+                        "without adding habitat area."],
         "limitations": ["Structural connectivity alone cannot predict animal behaviour. "
                         "Species-specific movement and field data are needed.",
                         "The ranking measures single losses. Multiple non-critical removals can split a region.",
-                        "Synthetic maps are teaching examples. Custom suitability scores are unverified."],
+                        "Synthetic maps are teaching examples. Custom suitability scores are unverified.",
+                        "Underpass and overpass feasibility requires field and engineering assessment."],
         "gates": [{"id": gate, "state": "open", "reason": "Outside spatial connectivity analysis."}
                   for gate in ("molecular-comparison", "crispr-design-specificity")],
     }
