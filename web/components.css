@@ -639,3 +639,54 @@ button.bento-card:hover .bento-go, a.bento-card:hover .bento-go { transform: tra
   font-size: var(--text-sm);
   line-height: 1.6;
 }
+
+/* ------------------------------------------------------- the answers panel
+ *
+ * The three questions a judge asked, above the evidence fold. They were all
+ * being computed and all being hidden inside a collapsed section, and a
+ * result that answers a question without showing the answer has not
+ * answered it.
+ */
+.answers {
+  margin: var(--s-5) 0;
+  padding: var(--s-5);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.answers-h {
+  font-family: var(--font-mono);
+  font-size: 10px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0 0 var(--s-4);
+}
+.answers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--s-4);
+}
+.answer-card {
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+}
+.answer-card h3 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.answer-card p { margin: 0; font-size: var(--text-md); line-height: 1.6; }
+.answer-note {
+  margin-top: var(--s-2) !important;
+  font-size: var(--text-xs) !important;
+  color: var(--text-secondary);
+}
+/* Status is carried by a word, never by the colour alone. */
+.tone-good { border-left-color: var(--good); }
+.tone-warn { border-left-color: var(--warning); }
+.tone-bad  { border-left-color: var(--critical); }
+.answers .btn { margin-top: var(--s-4); width: auto; display: inline-flex; }
