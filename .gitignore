@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.runs/
+.r1
+.venv/
+.DS_Store

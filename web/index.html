@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DREAMON - conservation decision-support prototype</title>
+<link rel="stylesheet" href="/web/styles.css">
+</head>
+<body>
+<div class="app">
+  <nav class="nav">
+    <div class="brand">DREAMON<small>SDG-02 prototype - YCCE HackKumbh 2026</small></div>
+    <div>
+      <h3>Modules</h3>
+      <div id="nav-features"></div>
+    </div>
+    <div>
+      <h3>Saved runs</h3>
+      <div id="nav-runs"><p class="tiny muted">No runs yet.</p></div>
+    </div>
+    <div style="margin-top:auto">
+      <button class="nav-item" id="theme-toggle" type="button">Toggle light / dark</button>
+    </div>
+  </nav>
+
+  <div class="main">
+    <section class="work" id="work">
+      <div class="banner" id="scope-banner">
+        <b>Computational conservation decision-support workbench.</b> Every figure is
+        computed locally and deterministically from the inputs shown - seeded, reproducible,
+        no network call and no API key. Alignment, off-target scoring and simulation are
+        real computation; the optional narration layer never produces a number. Open any
+        result's <b>Gates</b> and <b>Evidence</b> panels to audit how each figure was derived.
+      </div>
+      <div id="panel-host"></div>
+      <div id="result-host"></div>
+    </section>
+
+    <aside class="drawer">
+      <h3 style="font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--text-secondary);margin:0 0 8px">Evidence</h3>
+      <div id="drawer-body"><p class="tiny muted">Run a module to populate evidence.</p></div>
+    </aside>
+  </div>
+</div>
+<script type="module" src="/web/app.js"></script>
+</body>
+</html>

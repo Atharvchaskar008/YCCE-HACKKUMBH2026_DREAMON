@@ -1,0 +1,399 @@
+{
+  "nonsynonymous": [
+    {
+      "codon_index": 56,
+      "nt_start": 168,
+      "surrogate_codon": "AAC",
+      "target_codon": "ATT",
+      "surrogate_aa": "N",
+      "target_aa": "I",
+      "donor_allele": "AAC"
+    },
+    {
+      "codon_index": 122,
+      "nt_start": 366,
+      "surrogate_codon": "ATG",
+      "target_codon": "GAA",
+      "surrogate_aa": "M",
+      "target_aa": "E",
+      "donor_allele": "ATG"
+    },
+    {
+      "codon_index": 141,
+      "nt_start": 423,
+      "surrogate_codon": "ACC",
+      "target_codon": "GAT",
+      "surrogate_aa": "T",
+      "target_aa": "D",
+      "donor_allele": "ACC"
+    },
+    {
+      "codon_index": 146,
+      "nt_start": 438,
+      "surrogate_codon": "ACC",
+      "target_codon": "TCT",
+      "surrogate_aa": "T",
+      "target_aa": "S",
+      "donor_allele": "ACC"
+    },
+    {
+      "codon_index": 151,
+      "nt_start": 453,
+      "surrogate_codon": "CAG",
+      "target_codon": "AAT",
+      "surrogate_aa": "Q",
+      "target_aa": "N",
+      "donor_allele": "CAG"
+    },
+    {
+      "codon_index": 298,
+      "nt_start": 894,
+      "surrogate_codon": "TAC",
+      "target_codon": "GAA",
+      "surrogate_aa": "Y",
+      "target_aa": "E",
+      "donor_allele": "TAC"
+    },
+    {
+      "codon_index": 332,
+      "nt_start": 996,
+      "surrogate_codon": "AAG",
+      "target_codon": "GCT",
+      "surrogate_aa": "K",
+      "target_aa": "A",
+      "donor_allele": "AAG"
+    },
+    {
+      "codon_index": 354,
+      "nt_start": 1062,
+      "surrogate_codon": "ATA",
+      "target_codon": "CGT",
+      "surrogate_aa": "I",
+      "target_aa": "R",
+      "donor_allele": "ATA"
+    },
+    {
+      "codon_index": 361,
+      "nt_start": 1083,
+      "surrogate_codon": "AGT",
+      "target_codon": "CTT",
+      "surrogate_aa": "S",
+      "target_aa": "L",
+      "donor_allele": "AGT"
+    },
+    {
+      "codon_index": 365,
+      "nt_start": 1095,
+      "surrogate_codon": "TTT",
+      "target_codon": "GGT",
+      "surrogate_aa": "F",
+      "target_aa": "G",
+      "donor_allele": "TTT"
+    },
+    {
+      "codon_index": 371,
+      "nt_start": 1113,
+      "surrogate_codon": "CAT",
+      "target_codon": "TGT",
+      "surrogate_aa": "H",
+      "target_aa": "C",
+      "donor_allele": "CAT"
+    },
+    {
+      "codon_index": 373,
+      "nt_start": 1119,
+      "surrogate_codon": "CCT",
+      "target_codon": "GAA",
+      "surrogate_aa": "P",
+      "target_aa": "E",
+      "donor_allele": "CCT"
+    }
+  ],
+  "synonymous": [
+    {
+      "codon_index": 9,
+      "nt_start": 27,
+      "aa": "N",
+      "surrogate_codon": "AAC",
+      "target_codon": "AAT"
+    },
+    {
+      "codon_index": 30,
+      "nt_start": 90,
+      "aa": "F",
+      "surrogate_codon": "TTC",
+      "target_codon": "TTT"
+    },
+    {
+      "codon_index": 32,
+      "nt_start": 96,
+      "aa": "H",
+      "surrogate_codon": "CAC",
+      "target_codon": "CAT"
+    },
+    {
+      "codon_index": 52,
+      "nt_start": 156,
+      "aa": "V",
+      "surrogate_codon": "GTC",
+      "target_codon": "GTT"
+    },
+    {
+      "codon_index": 55,
+      "nt_start": 165,
+      "aa": "E",
+      "surrogate_codon": "GAA",
+      "target_codon": "GAG"
+    },
+    {
+      "codon_index": 58,
+      "nt_start": 174,
+      "aa": "G",
+      "surrogate_codon": "GGT",
+      "target_codon": "GGC"
+    },
+    {
+      "codon_index": 67,
+      "nt_start": 201,
+      "aa": "Q",
+      "surrogate_codon": "CAA",
+      "target_codon": "CAG"
+    },
+    {
+      "codon_index": 73,
+      "nt_start": 219,
+      "aa": "V",
+      "surrogate_codon": "GTT",
+      "target_codon": "GTA"
+    },
+    {
+      "codon_index": 86,
+      "nt_start": 258,
+      "aa": "R",
+      "surrogate_codon": "CGA",
+      "target_codon": "CGT"
+    },
+    {
+      "codon_index": 95,
+      "nt_start": 285,
+      "aa": "S",
+      "surrogate_codon": "TCT",
+      "target_codon": "TCC"
+    },
+    {
+      "codon_index": 100,
+      "nt_start": 300,
+      "aa": "C",
+      "surrogate_codon": "TGC",
+      "target_codon": "TGT"
+    },
+    {
+      "codon_index": 104,
+      "nt_start": 312,
+      "aa": "H",
+      "surrogate_codon": "CAC",
+      "target_codon": "CAT"
+    },
+    {
+      "codon_index": 107,
+      "nt_start": 321,
+      "aa": "Y",
+      "surrogate_codon": "TAT",
+      "target_codon": "TAC"
+    },
+    {
+      "codon_index": 110,
+      "nt_start": 330,
+      "aa": "G",
+      "surrogate_codon": "GGC",
+      "target_codon": "GGG"
+    },
+    {
+      "codon_index": 115,
+      "nt_start": 345,
+      "aa": "R",
+      "surrogate_codon": "CGT",
+      "target_codon": "CGC"
+    },
+    {
+      "codon_index": 126,
+      "nt_start": 378,
+      "aa": "T",
+      "surrogate_codon": "ACA",
+      "target_codon": "ACT"
+    },
+    {
+      "codon_index": 132,
+      "nt_start": 396,
+      "aa": "H",
+      "surrogate_codon": "CAC",
+      "target_codon": "CAT"
+    },
+    {
+      "codon_index": 134,
+      "nt_start": 402,
+      "aa": "D",
+      "surrogate_codon": "GAC",
+      "target_codon": "GAT"
+    },
+    {
+      "codon_index": 149,
+      "nt_start": 447,
+      "aa": "C",
+      "surrogate_codon": "TGC",
+      "target_codon": "TGT"
+    },
+    {
+      "codon_index": 158,
+      "nt_start": 474,
+      "aa": "A",
+      "surrogate_codon": "GCG",
+      "target_codon": "GCA"
+    },
+    {
+      "codon_index": 164,
+      "nt_start": 492,
+      "aa": "G",
+      "surrogate_codon": "GGG",
+      "target_codon": "GGC"
+    },
+    {
+      "codon_index": 180,
+      "nt_start": 540,
+      "aa": "E",
+      "surrogate_codon": "GAA",
+      "target_codon": "GAG"
+    },
+    {
+      "codon_index": 189,
+      "nt_start": 567,
+      "aa": "D",
+      "surrogate_codon": "GAC",
+      "target_codon": "GAT"
+    },
+    {
+      "codon_index": 193,
+      "nt_start": 579,
+      "aa": "L",
+      "surrogate_codon": "CTG",
+      "target_codon": "CTC"
+    },
+    {
+      "codon_index": 208,
+      "nt_start": 624,
+      "aa": "T",
+      "surrogate_codon": "ACC",
+      "target_codon": "ACT"
+    },
+    {
+      "codon_index": 239,
+      "nt_start": 717,
+      "aa": "P",
+      "surrogate_codon": "CCA",
+      "target_codon": "CCT"
+    },
+    {
+      "codon_index": 244,
+      "nt_start": 732,
+      "aa": "P",
+      "surrogate_codon": "CCG",
+      "target_codon": "CCA"
+    },
+    {
+      "codon_index": 268,
+      "nt_start": 804,
+      "aa": "I",
+      "surrogate_codon": "ATC",
+      "target_codon": "ATA"
+    },
+    {
+      "codon_index": 269,
+      "nt_start": 807,
+      "aa": "F",
+      "surrogate_codon": "TTT",
+      "target_codon": "TTC"
+    },
+    {
+      "codon_index": 304,
+      "nt_start": 912,
+      "aa": "N",
+      "surrogate_codon": "AAT",
+      "target_codon": "AAC"
+    },
+    {
+      "codon_index": 313,
+      "nt_start": 939,
+      "aa": "G",
+      "surrogate_codon": "GGA",
+      "target_codon": "GGC"
+    },
+    {
+      "codon_index": 314,
+      "nt_start": 942,
+      "aa": "H",
+      "surrogate_codon": "CAT",
+      "target_codon": "CAC"
+    },
+    {
+      "codon_index": 320,
+      "nt_start": 960,
+      "aa": "N",
+      "surrogate_codon": "AAC",
+      "target_codon": "AAT"
+    },
+    {
+      "codon_index": 325,
+      "nt_start": 975,
+      "aa": "D",
+      "surrogate_codon": "GAT",
+      "target_codon": "GAC"
+    },
+    {
+      "codon_index": 379,
+      "nt_start": 1137,
+      "aa": "N",
+      "surrogate_codon": "AAT",
+      "target_codon": "AAC"
+    },
+    {
+      "codon_index": 389,
+      "nt_start": 1167,
+      "aa": "R",
+      "surrogate_codon": "CGC",
+      "target_codon": "AGA"
+    }
+  ],
+  "indels": [
+    {
+      "type": "insertion",
+      "nt_start": 519,
+      "seq": "GTT",
+      "length": 3
+    },
+    {
+      "type": "deletion",
+      "nt_start": 978,
+      "seq": "GAC",
+      "length": 3
+    },
+    {
+      "type": "insertion",
+      "nt_start": 642,
+      "seq": "CCT",
+      "length": 3
+    }
+  ],
+  "meta": {
+    "provenance": "SYNTHETIC - deterministically generated by scripts/make_fixtures.py seed 42",
+    "not_a_download": true,
+    "surrogate_len": 1200,
+    "target_len": 1203,
+    "surrogate_protein": "MDAHGGCDWNYFRANEGTVAWEWFGPYHAQFLHCELDNMDKKVHRPWDMNWIVKYENRGINGDMHPKQKKEHNVQWGQPMHWGLRGRLMHNEYLESMPCHCGWWHYFYMKGCTSNRDCQFVNMMVPTHWADWHLDIFQPAHTQTDITVECKQWTAVLSADKIGRGYNNSNWCCSWQHTVFEWEIMKPTPDGGNLAYWGYGANRGNRLNTGHSEWCYYSGSFEDDFKFFPRDRMLDGEEWPCFQHPGNPWDRWANGQFSSEMRQMAMHPIFWSCEIERYWRLRRYSTTQRTNQNVNGMDYGYVRVNFYYTLHELGHMCIPLNAPVYDNWETHCKNGKIQPWIVTAWIDCHDDWCHIVELEHTSHRNFHRALCHQPWFWADNCWRKYWCFCRIKRKEGDKWW",
+    "target_protein": "MDAHGGCDWNYFRANEGTVAWEWFGPYHAQFLHCELDNMDKKVHRPWDMNWIVKYEIRGINGDMHPKQKKEHNVQWGQPMHWGLRGRLMHNEYLESMPCHCGWWHYFYMKGCTSNRDCQFVNEMVPTHWADWHLDIFQPAHDQTDISVECKNWTAVLSADKIGRGYNNSNWCCSWQHTVFEWEIMKPTPDGGNLAYWGYGANRGNRLNTGHSEWCYYSGSFEDDFKFFPRDRMLDGEEWPCFQHPGNPWDRWANGQFSSEMRQMAMHPIFWSCEIERYWRLRRYSTTQRTNQNVNGMDEGYVRVNFYYTLHELGHMCIPLNAPVYDNWETHCANGKIQPWIVTAWIDCHDDWCHRVELEHTLHRNGHRALCCQEWFWADNCWRKYWCFCRIKRKEGDKWW",
+    "counts": {
+      "nonsynonymous": 12,
+      "synonymous": 36,
+      "indels": 3
+    }
+  }
+}

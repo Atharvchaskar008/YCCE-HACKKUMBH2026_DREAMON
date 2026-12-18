@@ -1,0 +1,362 @@
+"""
+DREAMON application server. Python standard library only.
+
+Run:  python server.py        (then open http://127.0.0.1:8765)
+
+Serves the shell, dispatches feature runs, stores immutable results, exports
+them, and answers questions strictly from a selected run's measured facts.
+No network calls. No API key. Loopback only.
+"""
+import json
+import os
+import re
+import sys
+import importlib
+import mimetypes
+import traceback
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse, unquote
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+from shared.envelope import (  # noqa: E402
+    DEFAULT_SEED, SCHEMA_REQUEST, Timer, error, wrap, digest,
+)
+
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("DREAMON_PORT", "8765"))
+RUNS_DIR = ROOT / ".runs"
+MAX_BODY = 8 * 1024 * 1024  # 8 MiB; FASTA uploads are small by policy
+
+FEATURES = {
+    "pipeline": {
+        "label": "Coupled workbench",
+        "blurb": "One click: genomics -> CRISPR -> habitat (+2.5 C) -> population.",
+    },
+    "genomics": {
+        "label": "Comparative genomics",
+        "blurb": "Ortholog diff: banded alignment, codon scan, functional vs neutral.",
+    },
+    "crispr": {
+        "label": "CRISPR safety",
+        "blurb": "PAM scan, on-target score, genome-wide off-target audit.",
+    },
+    "population": {
+        "label": "Genetic-rescue optimizer",
+        "blurb": "12 founders, 50-100 generations, four paired arms.",
+    },
+    "habitat": {
+        "label": "Ecological digital twin",
+        "blurb": "HSI grids, fragmentation, trophic carbon, K under +2.5 C.",
+    },
+}
+DEFAULT_FEATURE = "pipeline"
+
+# Static files we are willing to serve, by prefix.
+STATIC_PREFIXES = ("web/", "features/", "data/")
+STATIC_SUFFIXES = (".html", ".js", ".css", ".json", ".svg", ".map", ".fasta", ".csv", ".txt")
+
+
+def load_feature(fid):
+    mod = importlib.import_module(f"features.{fid}.feature")
+    importlib.reload(mod)  # pick up edits without restarting the server
+    if not hasattr(mod, "run"):
+        raise ValueError(f"features/{fid}/feature.py has no run(payload) function")
+    return mod
+
+
+# ---------------------------------------------------------------- run store
+class RunStore:
+    """Saved runs are immutable: once written, never mutated."""
+
+    def __init__(self):
+        RUNS_DIR.mkdir(exist_ok=True)
+        self._mem = {}
+        self._order = []
+        for f in sorted(RUNS_DIR.glob("*.json")):
+            try:
+                r = json.loads(f.read_text(encoding="utf-8"))
+                self._mem[r["run_id"]] = r
+                self._order.append(r["run_id"])
+            except Exception:
+                pass
+
+    def save(self, result):
+        rid = result["run_id"]
+        if rid in self._mem:
+            return self._mem[rid]
+        self._mem[rid] = result
+        self._order.append(rid)
+        (RUNS_DIR / f"{rid}.json").write_text(
+            json.dumps(result, indent=2), encoding="utf-8"
+        )
+        return result
+
+    def get(self, rid):
+        return self._mem.get(rid)
+
+    def list(self):
+        out = []
+        for rid in reversed(self._order):
+            r = self._mem[rid]
+            out.append({
+                "run_id": rid, "feature": r["feature"], "title": r["title"],
+                "headline": r["headline"], "seed": r["seed"],
+                "started_utc": r["started_utc"], "duration_ms": r["duration_ms"],
+                "inputs_digest": r["inputs_digest"],
+            })
+        return out
+
+
+STORE = RunStore()
+
+
+# ------------------------------------------------------- deterministic Q&A
+STOPWORDS = set("""a an the is are was were be been being do does did of for to in on at by
+with from this that these those it its as and or but if then than what which who whom how
+why when where show tell me my our your please can could would should i you we""".split())
+
+
+def tokens(text):
+    return [w for w in re.findall(r"[a-z0-9.%+]+", str(text).lower()) if w not in STOPWORDS]
+
+
+def build_facts(run):
+    """Flatten a run into quotable facts, each carrying its citation IDs."""
+    facts = []
+    for m in run.get("metrics", []):
+        unit = f" {m['unit']}" if m.get("unit") else ""
+        txt = f"{m['label']}: {m['value']}{unit}."
+        if m.get("note"):
+            txt += f" ({m['note']})"
+        facts.append({"kind": "metric", "id": m["id"], "text": txt,
+                      "cites": list(m.get("cites") or [])})
+    for t in run.get("tables", []):
+        for row in t.get("rows", []):
+            cells = " | ".join(str(c) for c in row)
+            facts.append({"kind": "table-row", "id": t["id"], "text": f"{t['label']} - {cells}",
+                          "cites": []})
+    for c in run.get("citations", []):
+        facts.append({"kind": "source", "id": c["id"],
+                      "text": f"{c['label']}: {c['value']}. {c.get('detail','')}".strip(),
+                      "cites": [c["id"]]})
+    for i, a in enumerate(run.get("assumptions", []), 1):
+        facts.append({"kind": "assumption", "id": f"ASSUMPTION-{i}", "text": a, "cites": []})
+    for i, l in enumerate(run.get("limitations", []), 1):
+        facts.append({"kind": "limitation", "id": f"LIMITATION-{i}", "text": l, "cites": []})
+    for gte in run.get("gates", []):
+        facts.append({"kind": "gate", "id": gte["id"],
+                      "text": f"Gate '{gte['id']}' is {gte['state'].upper()}: {gte['reason']}",
+                      "cites": []})
+    facts.append({"kind": "provenance", "id": "RUN",
+                  "text": (f"Run {run['run_id']} on feature '{run['feature']}' with seed "
+                           f"{run['seed']} at {run['started_utc']}, {run['duration_ms']} ms, "
+                           f"engine {run['engine']}, inputs digest {run['inputs_digest']}."),
+                  "cites": []})
+    return facts
+
+
+def answer(run, question):
+    """Deterministic local retrieval. Quoted measured facts only. No model, no key."""
+    q = set(tokens(question))
+    if not q:
+        return {"answer": "Ask about a number, a source, an assumption or a gate in this run.",
+                "facts": [], "question": question, "run_id": run["run_id"], "method": "local-retrieval"}
+
+    scored = []
+    for f in build_facts(run):
+        ft = tokens(f["text"]) + tokens(f["id"])
+        if not ft:
+            continue
+        overlap = q & set(ft)
+        if not overlap:
+            continue
+        # favour facts that cover more of the question, shorter facts break ties
+        score = len(overlap) / len(q) + 0.15 * len(overlap) - 0.0005 * len(f["text"])
+        scored.append((score, f))
+
+    scored.sort(key=lambda p: (-p[0], p[1]["id"]))
+    top = [f for _, f in scored[:6]]
+
+    if not top:
+        return {
+            "answer": ("This run holds no measured fact matching that question. "
+                       "It is not refused for safety - the number simply was not computed. "
+                       "Nothing is inferred beyond the run."),
+            "facts": [], "question": question, "run_id": run["run_id"],
+            "method": "local-retrieval",
+        }
+    return {
+        "answer": "Answering only from run " + run["run_id"] + ". Matching measured facts:",
+        "facts": top, "question": question, "run_id": run["run_id"],
+        "method": "local-retrieval",
+        "notice": ("Deterministic keyword retrieval over this run's stored facts. "
+                   "No language model, no key, no inference. "
+                   "A chatbot cannot supply scientific results."),
+    }
+
+
+# ------------------------------------------------------------------ handler
+class Handler(BaseHTTPRequestHandler):
+    server_version = "DREAMON/0.1"
+
+    def log_message(self, fmt, *args):
+        sys.stderr.write("  %s %s\n" % (self.address_string(), fmt % args))
+
+    # -- helpers
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, indent=2).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _fail(self, code, ecode, message, field=None):
+        self._send(code, error(ecode, message, field))
+
+    def _read_json(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0:
+            raise ValueError("empty request body")
+        if length > MAX_BODY:
+            raise ValueError(f"request body too large ({length} bytes, limit {MAX_BODY})")
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise ValueError(f"request body is not valid UTF-8 JSON: {e}")
+
+    # -- GET
+    def do_GET(self):
+        path = unquote(urlparse(self.path).path)
+        if path == "/":
+            return self._file("web/index.html")
+        if path == "/api/features":
+            return self._send(200, {"features": [
+                {"id": k, **v, "panel": f"/features/{k}/panel.js",
+                 "built": (ROOT / "features" / k / "feature.py").exists()}
+                for k, v in FEATURES.items()
+            ], "default_seed": DEFAULT_SEED, "default_feature": DEFAULT_FEATURE,
+               "contract": "v2"})
+        if path == "/api/runs":
+            return self._send(200, {"runs": STORE.list()})
+        if path.startswith("/api/runs/"):
+            r = STORE.get(path[len("/api/runs/"):])
+            return self._send(200, r) if r else self._fail(404, "no_such_run", "unknown run_id")
+        if path.startswith("/api/export/"):
+            rid = path[len("/api/export/"):].removesuffix(".json")
+            r = STORE.get(rid)
+            if not r:
+                return self._fail(404, "no_such_run", "unknown run_id")
+            return self._send(200, r, extra={
+                "Content-Disposition": f'attachment; filename="{rid}.json"'})
+        return self._file(path.lstrip("/"))
+
+    def _file(self, rel):
+        rel = rel.replace("\\", "/")
+        if not rel.startswith(STATIC_PREFIXES) or not rel.endswith(STATIC_SUFFIXES):
+            return self._fail(404, "not_found", f"not served: {rel}")
+        target = (ROOT / rel).resolve()
+        if ROOT not in target.parents or not target.is_file():
+            return self._fail(404, "not_found", f"no such file: {rel}")
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if target.suffix == ".js":
+            ctype = "text/javascript"
+        self._send(200, target.read_bytes(), f"{ctype}; charset=utf-8")
+
+    # -- POST
+    def do_POST(self):
+        path = unquote(urlparse(self.path).path)
+        try:
+            body = self._read_json()
+        except ValueError as e:
+            return self._fail(400, "bad_request", str(e))
+
+        if path == "/api/run":
+            return self._run(body)
+        if path == "/api/ask":
+            rid = body.get("run_id")
+            run = STORE.get(rid)
+            if not run:
+                return self._fail(404, "no_such_run",
+                                  "select a saved run before asking a question")
+            return self._send(200, answer(run, body.get("question", "")))
+        return self._fail(404, "not_found", f"no such endpoint: {path}")
+
+    def _run(self, body):
+        if body.get("schema") not in (None, SCHEMA_REQUEST):
+            return self._fail(400, "bad_schema",
+                              f"expected {SCHEMA_REQUEST}, got {body.get('schema')!r}", "schema")
+        fid = body.get("feature")
+        if fid not in FEATURES:
+            return self._fail(400, "unknown_feature",
+                              f"feature must be one of {sorted(FEATURES)}", "feature")
+        payload = body.get("payload")
+        if payload is None:
+            payload = {}
+        if not isinstance(payload, dict):
+            return self._fail(400, "bad_payload", "payload must be an object", "payload")
+
+        try:
+            seed = int(body.get("seed", DEFAULT_SEED))
+        except (TypeError, ValueError):
+            return self._fail(400, "bad_seed", "seed must be an integer", "seed")
+
+        payload = dict(payload)
+        payload["seed"] = seed
+
+        try:
+            mod = load_feature(fid)
+        except ModuleNotFoundError:
+            return self._fail(501, "feature_not_built",
+                              f"features/{fid}/feature.py does not exist yet", "feature")
+        except ValueError as e:
+            return self._fail(501, "feature_incomplete", str(e), "feature")
+
+        try:
+            with Timer() as t:
+                out = mod.run(payload)
+        except ValueError as e:
+            return self._fail(400, "invalid_input", str(e))
+        except Exception as e:
+            traceback.print_exc()
+            return self._fail(500, "feature_error",
+                              f"{type(e).__name__} in features/{fid}/feature.py: {e}")
+
+        if not isinstance(out, dict):
+            return self._fail(500, "bad_feature_output",
+                              f"features/{fid}/feature.py run() returned {type(out).__name__}, "
+                              "expected dict")
+        if not out.get("citations"):
+            return self._fail(500, "uncited_result",
+                              f"features/{fid} returned a result with no citations; "
+                              "the contract requires at least one")
+
+        return self._send(200, STORE.save(wrap(fid, seed, payload, out, t.ms)))
+
+
+def main():
+    srv = ThreadingHTTPServer((HOST, PORT), Handler)
+    built = [f for f in FEATURES if (ROOT / "features" / f / "feature.py").exists()]
+    print(f"DREAMON prototype on http://{HOST}:{PORT}")
+    print(f"  features built: {', '.join(built) or 'none'}")
+    print(f"  saved runs:     {len(STORE.list())} in {RUNS_DIR}")
+    print("  Ctrl+C to stop.")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()
