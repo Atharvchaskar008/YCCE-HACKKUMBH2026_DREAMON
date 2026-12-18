@@ -338,6 +338,15 @@ def run(payload: dict) -> dict:
         if len(chosen) >= multiplex_n:
             break
 
+    # The loop stops as soon as the set is full, so guides it never reached are
+    # still unreported. Any HIGH-risk guide must appear in the rejection table
+    # regardless of whether the selector got to it - otherwise the table would
+    # claim "none rejected" while the metric counts rejections.
+    seen_ids = {id(r) for r in chosen} | {id(r) for r, _ in blocked}
+    for r in report:
+        if id(r) not in seen_ids and r["risk"] == "HIGH":
+            blocked.append((r, f"HIGH risk - {r['risk_reason']}"))
+
     agg_on = round(sum(r["on_target"] for r in chosen) / len(chosen), 4) if chosen else "unknown"
     agg_spec = round(sum(r["specificity"] for r in chosen) / len(chosen), 4) if chosen else "unknown"
     penalty = round(sum(r["off_targets"] for r in chosen) * 0.001, 4) if chosen else "unknown"

@@ -31,8 +31,8 @@ export function renderForm(host) {
     { min: 0, max: 60, step: 1, hint: "% left UNKNOWN, not zero" });
   F.suitable_threshold = numberField(host, "suitable_threshold", "Suitability threshold", 0.5,
     { min: 0.01, max: 0.99, step: 0.01, hint: "counts as suitable at or above" });
-  F.density_per_km2 = numberField(host, "density_per_km2", "Planning density", 0.35,
-    { min: 0.0001, step: 0.01, hint: "individuals per suitable km2" });
+  F.density_per_km2 = numberField(host, "density_per_km2", "Planning density", 0.05,
+    { min: 0.0001, step: 0.01, hint: "individuals per suitable km2 (megafauna ~0.05)" });
 
   note(host.parentElement,
     "Terrain is GENERATED from the seed, not surveyed. Elevation and rainfall do not describe "

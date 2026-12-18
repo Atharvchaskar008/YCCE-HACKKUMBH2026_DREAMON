@@ -25,9 +25,10 @@ async function boot() {
   const info = await api("/api/features");
   S.features = info.features;
   S.defaultSeed = info.default_seed;
+  S.defaultFeature = info.default_feature || (info.features[0] || {}).id;
   renderFeatureNav();
   await refreshRuns();
-  if (S.features.length) selectFeature(S.features[0].id);
+  if (S.features.length) selectFeature(S.defaultFeature);
 }
 
 function renderFeatureNav() {

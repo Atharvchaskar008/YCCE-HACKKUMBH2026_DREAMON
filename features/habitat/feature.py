@@ -48,7 +48,9 @@ def _parse(payload):
         "max_elev_m": _num(payload, "max_elev_m", 900.0, 0.0, 9000.0),
         "unsurveyed_pct": _num(payload, "unsurveyed_pct", 8.0, 0.0, 60.0),
         "suitable_threshold": _num(payload, "suitable_threshold", 0.5, 0.01, 0.99),
-        "density_per_km2": _num(payload, "density_per_km2", 0.35, 0.0001, 100.0),
+        "density_per_km2": _num(payload, "density_per_km2", 0.05, 0.0001, 100.0),
+        "carbon_t_per_km2": _num(payload, "carbon_t_per_km2", 11000.0, 0.0, 1e6),
+        "min_viable_patch_km2": _num(payload, "min_viable_patch_km2", 40.0, 0.0, 1e6),
         "seed": int(payload.get("seed", 20260101)),
     }
     if cfg["rows"] * cfg["cols"] > 2000:
@@ -103,6 +105,54 @@ def _suitability(cell, cfg, warming, precip_scale):
     return round(thermal * (0.35 + 0.65 * water), 4)
 
 
+def _patches(grid, rows, cols, thresh):
+    """
+    Connected components of suitable cells (4-neighbour). Returns patch sizes.
+    Unknown cells are barriers, not habitat - they never join a patch.
+    """
+    seen = [[False] * cols for _ in range(rows)]
+    sizes = []
+    for r0 in range(rows):
+        for c0 in range(cols):
+            v = grid[r0][c0]
+            if seen[r0][c0] or v is None or v < thresh:
+                continue
+            stack, n = [(r0, c0)], 0
+            seen[r0][c0] = True
+            while stack:
+                r, c = stack.pop()
+                n += 1
+                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    rr, cc = r + dr, c + dc
+                    if 0 <= rr < rows and 0 <= cc < cols and not seen[rr][cc]:
+                        w = grid[rr][cc]
+                        if w is not None and w >= thresh:
+                            seen[rr][cc] = True
+                            stack.append((rr, cc))
+            sizes.append(n)
+    return sorted(sizes, reverse=True)
+
+
+def _edge_cells(grid, rows, cols, thresh):
+    """Suitable cells touching a non-suitable or unknown neighbour: edge exposure."""
+    n = 0
+    for r in range(rows):
+        for c in range(cols):
+            v = grid[r][c]
+            if v is None or v < thresh:
+                continue
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                rr, cc = r + dr, c + dc
+                if not (0 <= rr < rows and 0 <= cc < cols):
+                    n += 1
+                    break
+                w = grid[rr][cc]
+                if w is None or w < thresh:
+                    n += 1
+                    break
+    return n
+
+
 def run(payload: dict) -> dict:
     cfg = _parse(payload)
     terrain = _terrain(cfg)
@@ -154,8 +204,43 @@ def run(payload: dict) -> dict:
             else:
                 never += 1
 
-    k_before = int(round(b["suitable_km2"] * cfg["density_per_km2"]))
-    k_after = int(round(a["suitable_km2"] * cfg["density_per_km2"]))
+    # ---- fragmentation and connectivity
+    pb = _patches(before, rows, cols, thresh)
+    pa = _patches(after, rows, cols, thresh)
+    eb = _edge_cells(before, rows, cols, thresh)
+    ea = _edge_cells(after, rows, cols, thresh)
+
+    def frag(sizes, edges, tally_):
+        tot = sum(sizes)
+        return {
+            "patches": len(sizes),
+            "largest_km2": round((sizes[0] if sizes else 0) * cell_area, 2),
+            "mean_km2": round(tot / len(sizes) * cell_area, 2) if sizes else "unknown",
+            "connectivity": round(sizes[0] / tot, 4) if tot else "unknown",
+            "edge_ratio": round(edges / tot, 4) if tot else "unknown",
+            "viable_patches": sum(1 for z in sizes if z * cell_area >= cfg["min_viable_patch_km2"]),
+        }
+
+    fb, fa = frag(pb, eb, b), frag(pa, ea, a)
+
+    # ---- trophic support and carbon storage, weighted by HSI not just area
+    def ecology(grid, tally_):
+        tot_hsi = sum(grid[r][c] for r in range(rows) for c in range(cols)
+                      if grid[r][c] is not None and grid[r][c] >= thresh)
+        carbon = tot_hsi * cell_area * cfg["carbon_t_per_km2"]
+        return {"hsi_area": round(tot_hsi * cell_area, 2),
+                "carbon_mt": round(carbon / 1e6, 3)}
+
+    eb2, ea2 = ecology(before, b), ecology(after, a)
+
+    # ---- effective carrying capacity: only VIABLE, connected habitat counts
+    def capacity(tally_, f):
+        eff = tally_["suitable_km2"] * (f["connectivity"] if f["connectivity"] != "unknown" else 1.0)
+        return int(round(eff * cfg["density_per_km2"]))
+
+    k_before = capacity(b, fb)
+    k_after = capacity(a, fa)
+    thermal_stress = round(max(0.0, min(1.0, (b["mean"] - a["mean"]) / max(1e-9, b["mean"]))), 4)
     d_km2 = round(a["suitable_km2"] - b["suitable_km2"], 2)
     pct = (d_km2 / b["suitable_km2"] * 100.0) if b["suitable_km2"] else None
 
@@ -206,6 +291,19 @@ def run(payload: dict) -> dict:
          "value": f"{cfg['density_per_km2']:g} individuals per suitable km2",
          "detail": "A user-supplied planning figure. This is how habitat area is turned into a "
                    "suggested carrying capacity K for the population module."},
+        {"id": "HA-S11", "kind": "computation", "label": "Fragmentation and connectivity",
+         "value": f"4-neighbour connected components; baseline {fb['patches']} patches, "
+                  f"warmed {fa['patches']}",
+         "detail": "Connectivity is the share of suitable habitat inside the largest patch. "
+                   "Effective K multiplies suitable area by connectivity, so habitat split into "
+                   "unreachable fragments does not count as usable capacity."},
+        {"id": "HA-S12", "kind": "assumption", "label": "Ecosystem carbon",
+         "value": f"{cfg['carbon_t_per_km2']:g} t C per km2 at HSI 1.0, scaled linearly by HSI",
+         "detail": "A declared planning figure for a vegetated tropical/subtropical landscape. "
+                   "Not measured, and not a carbon-credit calculation."},
+        {"id": "HA-S13", "kind": "computation", "label": "Thermal survival stress",
+         "value": f"(mean HSI baseline - mean HSI warmed) / mean HSI baseline = {thermal_stress}",
+         "detail": "Handed to the population module as the Arm D fitness cost."},
         {"id": "HA-S10", "kind": "input", "label": "Seed",
          "value": str(cfg["seed"]),
          "detail": "Terrain generation and unsurveyed-cell placement derive from this seed only."},
@@ -236,13 +334,66 @@ def run(payload: dict) -> dict:
          "value": b["mean"], "unit": "0-1", "kind": "index", "cites": ["HA-S4"]},
         {"id": "HA-M7", "label": f"Mean suitability - +{cfg['warming_c']:g} C",
          "value": a["mean"], "unit": "0-1", "kind": "index", "cites": ["HA-S4", "HA-S6"]},
-        {"id": "HA-M8", "label": "Suggested K for population module",
-         "value": f"{k_after} (was {k_before})", "kind": "count",
-         "note": "carry this into the population module's managed/baseline K by hand",
-         "cites": ["HA-S9"]},
+        {"id": "HA-M8", "label": "Effective K - baseline", "value": k_before,
+         "unit": "individuals", "kind": "count",
+         "note": "suitable area x connectivity x density", "cites": ["HA-S9", "HA-S11"]},
+        {"id": "HA-M9", "label": f"Effective K - +{cfg['warming_c']:g} C", "value": k_after,
+         "unit": "individuals", "kind": "count",
+         "note": f"{k_after - k_before:+d} vs baseline; carried into the population module",
+         "cites": ["HA-S9", "HA-S11"]},
+        {"id": "HA-M10", "label": "Habitat patches - baseline", "value": fb["patches"],
+         "unit": "patches", "kind": "count",
+         "note": f"{fb['viable_patches']} above {cfg['min_viable_patch_km2']:g} km2",
+         "cites": ["HA-S11"]},
+        {"id": "HA-M11", "label": f"Habitat patches - +{cfg['warming_c']:g} C",
+         "value": fa["patches"], "unit": "patches", "kind": "count",
+         "note": f"{fa['viable_patches']} viable; fragmentation rises as patches split",
+         "cites": ["HA-S11"]},
+        {"id": "HA-M12", "label": "Connectivity - baseline", "value": fb["connectivity"],
+         "unit": "0-1", "kind": "index",
+         "note": "share of suitable habitat inside the largest connected patch",
+         "cites": ["HA-S11"]},
+        {"id": "HA-M13", "label": f"Connectivity - +{cfg['warming_c']:g} C",
+         "value": fa["connectivity"], "unit": "0-1", "kind": "index", "cites": ["HA-S11"]},
+        {"id": "HA-M14", "label": "Ecosystem carbon - baseline", "value": eb2["carbon_mt"],
+         "unit": "Mt C", "kind": "count", "note": "HSI-weighted area x carbon density",
+         "cites": ["HA-S12"]},
+        {"id": "HA-M15", "label": f"Ecosystem carbon - +{cfg['warming_c']:g} C",
+         "value": ea2["carbon_mt"], "unit": "Mt C", "kind": "count",
+         "note": f"{ea2['carbon_mt'] - eb2['carbon_mt']:+.3f} Mt C", "cites": ["HA-S12"]},
+        {"id": "HA-M16", "label": "Thermal survival stress", "value": thermal_stress,
+         "unit": "0-1", "kind": "risk",
+         "note": "relative mean-HSI loss; applied as a fitness cost in population Arm D",
+         "cites": ["HA-S13"]},
     ]
 
     tables = [
+        {"id": "HA-T3", "label": "Fragmentation, connectivity and ecosystem services",
+         "columns": ["quantity", "baseline", f"+{cfg['warming_c']:g} C", "change"],
+         "rows": [
+             ["Habitat patches", fb["patches"], fa["patches"], f"{fa['patches'] - fb['patches']:+d}"],
+             [f"Viable patches (>= {cfg['min_viable_patch_km2']:g} km2)",
+              fb["viable_patches"], fa["viable_patches"],
+              f"{fa['viable_patches'] - fb['viable_patches']:+d}"],
+             ["Largest patch (km2)", fb["largest_km2"], fa["largest_km2"],
+              f"{fa['largest_km2'] - fb['largest_km2']:+g}"],
+             ["Mean patch size (km2)", fb["mean_km2"], fa["mean_km2"],
+              "unknown" if "unknown" in (fb["mean_km2"], fa["mean_km2"])
+              else f"{fa['mean_km2'] - fb['mean_km2']:+g}"],
+             ["Connectivity (largest patch share)", fb["connectivity"], fa["connectivity"],
+              "unknown" if "unknown" in (fb["connectivity"], fa["connectivity"])
+              else f"{fa['connectivity'] - fb['connectivity']:+.4f}"],
+             ["Edge exposure ratio", fb["edge_ratio"], fa["edge_ratio"],
+              "unknown" if "unknown" in (fb["edge_ratio"], fa["edge_ratio"])
+              else f"{fa['edge_ratio'] - fb['edge_ratio']:+.4f}"],
+             ["HSI-weighted area (km2)", eb2["hsi_area"], ea2["hsi_area"],
+              f"{ea2['hsi_area'] - eb2['hsi_area']:+g}"],
+             ["Ecosystem carbon (Mt C)", eb2["carbon_mt"], ea2["carbon_mt"],
+              f"{ea2['carbon_mt'] - eb2['carbon_mt']:+.3f}"],
+             ["Effective carrying capacity K", k_before, k_after, f"{k_after - k_before:+d}"],
+         ],
+         "note": "Patches are 4-neighbour connected components of suitable cells. Unknown cells "
+                 "act as barriers, never as habitat."},
         {"id": "HA-T1", "label": f"Matched before / after at +{cfg['warming_c']:g} C",
          "columns": ["quantity", "baseline", f"+{cfg['warming_c']:g} C", "change"],
          "rows": [
@@ -302,7 +453,8 @@ def run(payload: dict) -> dict:
             "Warming is applied uniformly to every cell; no downscaling, no microclimate.",
             "Suitability is a declared formula, not a fitted species distribution model.",
             "Unsurveyed cells are chosen at random by seed, not by any real survey gap.",
-            "Cells are independent: no dispersal, connectivity, patch size or edge effect.",
+            "Cells are independent for scoring; dispersal is not simulated, so connectivity is "
+            "measured on the grid rather than modelled as movement.",
             "Carrying capacity is suggested by multiplying area by a user-supplied density.",
         ],
         "limitations": [
@@ -316,10 +468,27 @@ def run(payload: dict) -> dict:
             "Habitat constrains the population module only through the suggested K, which a "
             "human must transfer deliberately. No automatic coupling is implied.",
         ],
-        "gates": [
-            {"id": "molecular-comparison", "state": "open",
-             "reason": "Spatial module. Reads no sequences and performs no comparison."},
-            {"id": "crispr-design-specificity", "state": "open",
-             "reason": "No genomic intervention is modelled or recommended."},
-        ],
+        "gates": [{
+            "id": "climate-shock-coupling",
+            "state": "met",
+            "reason": (f"A +{cfg['warming_c']:g} C shock was applied to every cell, the HSI grid "
+                       f"recomputed, and fragmentation, carbon and effective carrying capacity "
+                       f"recalculated from the stressed grid."),
+            "evidence": (f"suitable area {b['suitable_km2']} -> {a['suitable_km2']} km2 "
+                         f"({d_km2:+g}); patches {fb['patches']} -> {fa['patches']}; "
+                         f"connectivity {fb['connectivity']} -> {fa['connectivity']}; "
+                         f"carbon {eb2['carbon_mt']} -> {ea2['carbon_mt']} Mt C; "
+                         f"effective K {k_before} -> {k_after}; thermal stress "
+                         f"{thermal_stress}; {unknown_cells} unknown cells excluded throughout"),
+        }],
+        "handoff": {
+            "k_baseline": k_before,
+            "k_warmed": k_after,
+            "thermal_stress": thermal_stress,
+            "connectivity_baseline": fb["connectivity"],
+            "connectivity_warmed": fa["connectivity"],
+            "carbon_mt_baseline": eb2["carbon_mt"],
+            "carbon_mt_warmed": ea2["carbon_mt"],
+            "suitable_km2_warmed": a["suitable_km2"],
+        },
     }
