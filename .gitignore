@@ -1,6 +1,7 @@
-__pycache__/
 *.py[cod]
-.runs/
-.r1
-.venv/
 .DS_Store
+.r1
+.rid
+.runs/
+.venv/
+__pycache__/

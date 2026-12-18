@@ -23,7 +23,7 @@ When a wildlife species shrinks to **12 surviving individuals**, conservation sc
 2. **CRISPR Off-Target Safety (`features/crispr/` — 25 pts):** Scans surrogate genomes for PAM sites (`NGG`, `NG`, `NGA`, `TTTV`), computes on-target efficiency, runs genome-wide off-target mismatch scanning returning exact coordinates and mismatch offsets, and flags high-off-target decoy guides.
 3. **Population Genetic-Rescue Optimizer (`features/population/` — 20 pts shared):** Runs paired Monte Carlo diploid simulations from 12 founders across 50–100 generations comparing four arms: *(A)* random mating baseline, *(B)* optimal minimum-kinship pairing, *(C)* optimal pairing + CRISPR allele rescue (carrying off-target penalty), and *(D)* Arm C under `+2.5°C` warming.
 4. **Ecological Digital Twin (`features/habitat/` — 20 pts shared):** Simulates spatial Habitat Suitability Index (HSI) grids under baseline vs. `+2.5°C` climate stress (keeping unsurveyed cells explicitly marked `"unknown"` rather than zero) to compute habitat impact and carrying capacity.
-5. **Coupled Workbench (`features/pipeline/` — in progress):** Links Stages 1 → 2 → 3 → 4 into one end-to-end run for the live stage test.
+5. **Coupled Workbench (`features/pipeline/`):** Links Stages 1 → 2 → 3 → 4 into one end-to-end run for the live stage test.
 
 ---
 
