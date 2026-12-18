@@ -22,12 +22,13 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from shared.envelope import (  # noqa: E402
-    DEFAULT_SEED, SCHEMA_REQUEST, Timer, error, wrap, digest,
+    DEFAULT_SEED, SCHEMA_REQUEST, SCHEMA_RESULT, Timer, error, wrap, digest,
 )
 from features.inspector.species_adapter import load_species_catalogue  # noqa: E402
 from features.inspector.feature import inspect_and_simulate  # noqa: E402
 from features.inspector.copilot import ask_copilot, SUGGESTED_QUESTIONS  # noqa: E402
 from features.inspector.evidence import search_europe_pmc  # noqa: E402
+from shared.narrate import narrate, lab_guide, LAB_GUIDE  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
@@ -265,6 +266,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fail(400, "invalid_input", str(e))
         if path == "/api/copilot/questions":
             return self._send(200, {"questions": SUGGESTED_QUESTIONS})
+        if path == "/api/labguide":
+            return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":
             return self._send(200, {"features": [
                 {"id": k, **v, "panel": f"/features/{k}/panel.js",
@@ -321,6 +324,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, ask_copilot(ctx, q, arts))
             except ValueError as e:
                 return self._fail(400, "invalid_input", str(e))
+        if path == "/api/explain":
+            rid = body.get("run_id")
+            run = STORE.get(rid) if rid else body.get("result")
+            if not isinstance(run, dict) or run.get("schema") != SCHEMA_RESULT:
+                return self._fail(404, "no_such_run",
+                                  "pass a saved run_id, or the result envelope itself")
+            offline = bool(body.get("offline"))
+            from shared.narrate import deterministic_briefing
+            out = deterministic_briefing(run) if offline else narrate(run)
+            out["run_id"] = run.get("run_id")
+            out["feature"] = run.get("feature")
+            return self._send(200, out)
         if path == "/api/ask":
             rid = body.get("run_id")
             run = STORE.get(rid)
