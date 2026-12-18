@@ -5,7 +5,8 @@ YCCE HackKumbh 2026 · Track SDG-02 · *Genetic Rescue of Endangered and Extinct
 
 **Live dashboard: [dreamon-green.vercel.app](https://dreamon-green.vercel.app)** ·
 [Source](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON) ·
-[Plain-English brief](docs/MENTOR_BRIEF.md)
+[Plain-English brief](docs/MENTOR_BRIEF.md) ·
+[MCP server](docs/MCP_SERVER.md)
 
 > The hosted copy runs the **same handler and the same engines** as the local server - it is not
 > a cut-down build. Two things differ, both forced by serverless hosting: saved runs live in
@@ -75,6 +76,35 @@ not trusted with arithmetic:
 
 So the narration layer can change the words. It cannot change the science, and it cannot add a
 measurement. Raw DNA sequences are never transmitted to any external service.
+
+---
+
+## Agency integration: DREAMON as an MCP server
+
+A forest or wildlife department can point an MCP-capable AI assistant straight at DREAMON, so
+staff ask in ordinary language and **Python answers with the arithmetic**:
+
+```bash
+python mcp_server.py        # speaks MCP over stdio, standard library only
+```
+
+Nine tools (one per module, plus `explain_run` and `list_runs`) and citable read-only resources
+for the contract, the real datasets, the evaluation report and every saved run.
+
+> **The assistant cannot invent a number, because it never computes one.** It chooses what to
+> ask; `features/<module>/feature.py` computes, and the reply carries the same
+> `dreamon.result.v1` envelope the dashboard renders - metrics, citations, gates with their
+> evidence, limitations, and an `inputs_digest` that reproduces the run.
+
+It imports the module registry, loader and run store **from `server.py` itself** rather than
+copying them, so the web dashboard, the CLI evaluator and the MCP server cannot drift apart - a
+test asserts a run made over MCP yields the same `inputs_digest` as the same run made directly.
+`server.py`, `web/` and `run_eval.py` are unchanged. **No outbound network call** is made for
+any scientific result, which matters because endangered-species coordinates are sensitive.
+
+**[docs/MCP_SERVER.md](docs/MCP_SERVER.md)** sets out exactly which data each tool has behind it
+today - including the one tool that still runs on synthetic founders - and the ranked list of
+datasets that would improve it.
 
 ---
 
