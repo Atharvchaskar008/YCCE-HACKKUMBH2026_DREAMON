@@ -418,7 +418,8 @@ def run(payload: dict) -> dict:
          "note": "passed to the population module as a per-generation fitness cost",
          "cites": ["CR-S6"]},
         {"id": "CR-M9", "label": "Off-target scan time", "value": round(scan_ms, 1), "unit": "ms",
-         "kind": "index", "note": f"{mode}, {examined_total} comparisons", "cites": ["CR-S3"]},
+         "kind": "index", "note": f"{mode}, {examined_total} comparisons",
+         "volatile": True, "cites": ["CR-S3"]},
     ]
 
     tables = [

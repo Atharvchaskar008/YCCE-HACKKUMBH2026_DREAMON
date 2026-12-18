@@ -110,6 +110,12 @@ must reproduce identical `metrics`, `tables`, `charts`, `citations` and
 `value` is a number or a string. `cites` lists `Citation.id`s and is what makes the
 number clickable in the evidence drawer. **Every metric must cite.**
 
+Add `"volatile": true` **only** to a wall-clock timing (`"unit": "ms"`). A volatile
+metric is excluded from the determinism contract in §4.2, because it measures the
+machine rather than the result. It must never be used to hide a scientific number
+that fails to reproduce; `tests/test_contract.py` asserts that every volatile
+metric is a timing.
+
 ### 4.4 Table
 ```json
 { "id": "EV-T1", "label": "Excluded records",

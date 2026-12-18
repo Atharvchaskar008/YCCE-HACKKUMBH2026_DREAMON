@@ -1,0 +1,115 @@
+{
+  "alignment": [
+    {
+      "length": 300,
+      "naive_ms": 3377.7,
+      "banded_ms": 1879.3,
+      "speedup": 1.8,
+      "naive_kb": 454,
+      "banded_kb": 151,
+      "identical": true
+    },
+    {
+      "length": 600,
+      "naive_ms": 10111.2,
+      "banded_ms": 4095.8,
+      "speedup": 2.47,
+      "naive_kb": 1787,
+      "banded_kb": 302,
+      "identical": true
+    },
+    {
+      "length": 1200,
+      "naive_ms": 38205.1,
+      "banded_ms": 6029.1,
+      "speedup": 6.34,
+      "naive_kb": 7087,
+      "banded_kb": 601,
+      "identical": true
+    },
+    {
+      "length": 2400,
+      "naive_ms": 145809.4,
+      "banded_ms": 14112.5,
+      "speedup": 10.33,
+      "naive_kb": 28236,
+      "banded_kb": 1201,
+      "identical": true
+    }
+  ],
+  "offtarget_scan": {
+    "identical": true,
+    "speedup": 65.0,
+    "index_scan_ms": 4.8,
+    "exhaustive_scan_ms": 312.0
+  },
+  "planted_offtarget_audit": {
+    "recovered": 11,
+    "planted": 11,
+    "flagged": 2,
+    "decoys": 2
+  },
+  "planted_variant_audit": {
+    "recovered": 12,
+    "planted": 12,
+    "synonymous_reported": 35,
+    "synonymous_planted": 36,
+    "identity": 94.57
+  },
+  "rescue_margin": {
+    "wins": 5,
+    "trials": 5,
+    "rows": [
+      {
+        "seed": 42,
+        "a_he": 0.5335,
+        "b_he": 0.6466,
+        "c_he": 0.7503,
+        "a_risk": "85.0%",
+        "b_risk": "20.0%",
+        "c_risk": "0.0%",
+        "b_beats_a": true
+      },
+      {
+        "seed": 20260101,
+        "a_he": 0.3177,
+        "b_he": 0.5943,
+        "c_he": 0.7505,
+        "a_risk": "90.0%",
+        "b_risk": "15.0%",
+        "c_risk": "0.0%",
+        "b_beats_a": true
+      },
+      {
+        "seed": 7,
+        "a_he": 0.3517,
+        "b_he": 0.5738,
+        "c_he": 0.7522,
+        "a_risk": "70.0%",
+        "b_risk": "30.0%",
+        "c_risk": "0.0%",
+        "b_beats_a": true
+      },
+      {
+        "seed": 1234,
+        "a_he": 0.386,
+        "b_he": 0.591,
+        "c_he": 0.7487,
+        "a_risk": "70.0%",
+        "b_risk": "30.0%",
+        "c_risk": "0.0%",
+        "b_beats_a": true
+      },
+      {
+        "seed": 99,
+        "a_he": 0.3269,
+        "b_he": 0.5626,
+        "c_he": 0.7473,
+        "a_risk": "55.0%",
+        "b_risk": "10.0%",
+        "c_risk": "0.0%",
+        "b_beats_a": true
+      }
+    ]
+  }
+}

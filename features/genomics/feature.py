@@ -266,7 +266,7 @@ def run(payload: dict) -> dict:
          "note": "count ratio, NOT a dN/dS selection test", "cites": ["GN-S7"]},
         {"id": "GN-M8", "label": "Alignment wall time", "value": round(align_ms, 1),
          "unit": "ms", "kind": "index", "note": f"{mode}, band {band_used}",
-         "cites": ["GN-S4"]},
+         "volatile": True, "cites": ["GN-S4"]},
     ]
 
     tables = [
