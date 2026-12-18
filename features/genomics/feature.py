@@ -14,7 +14,7 @@ from pathlib import Path
 from features.constraint.scorer import apply_constraint
 from features.genomics.ancient import damage_profile
 from shared.bio import (
-    AA_CLASS, CODON_TABLE, banded_nw, longest_orf, minimizer_anchors,
+    AA_CLASS, CODON_TABLE, GENETIC_CODES, banded_nw, longest_orf, minimizer_anchors,
     naive_nw, parse_fasta, transition, translate,
 )
 
@@ -24,6 +24,53 @@ MAX_NT = 200_000
 
 _REAL_MARKERS = ("ENSPTIG", "ENSPLOG", "ENSFCTG", "ENSPTIT", "ENSPLOT", "ENSFCTT",
                  "ensembl", "Ensembl", "ENSEMBL", "GRCh", "PanTig", "PanLeo", "Fca126")
+
+
+def _pick_genetic_code(payload, sur, tgt):
+    """Choose the genetic code these two sequences are actually written in.
+
+    Mitochondrial genes must not be read with the nuclear table. In the
+    vertebrate mitochondrial code TGA is tryptophan, not a stop, so translating
+    a mitochondrial gene with the nuclear table scatters stop codons through an
+    entirely intact protein and makes the synonymous / nonsynonymous split
+    meaningless - which matters here, because that split is the whole point of
+    the comparison.
+
+    This is decided by measurement rather than by trusting a header: whichever
+    table yields fewer in-frame stop codons across both sequences is the one
+    they are written in. A nuclear gene is unaffected, because the standard
+    table wins on it and ties resolve to the standard table.
+
+    Ancient and museum DNA is overwhelmingly mitochondrial - a cell carries
+    hundreds of copies of that genome against two of the nuclear one - so an
+    extinct species will nearly always arrive in the mitochondrial code.
+    """
+    override = str(payload.get("genetic_code") or "").strip()
+    if override:
+        if override not in GENETIC_CODES:
+            raise ValueError(f"unknown genetic_code {override!r}; "
+                             f"available: {sorted(GENETIC_CODES)}")
+        return override, "declared in the request"
+
+    def stops(code):
+        # The frame is not known yet - choosing it needs the code, and choosing
+        # the code needs the frame - so score each table on its own best frame
+        # and let the tables compete fairly.
+        n = 0
+        for seq in (sur, tgt):
+            n += min(translate(seq, f, code=code).rstrip("*").count("*")
+                     for f in range(3))
+        return n
+
+    std, mito = stops("standard"), stops("vertebrate_mitochondrial")
+    if mito < std:
+        return ("vertebrate_mitochondrial",
+                f"chosen by measurement: {mito} in-frame stop codons under the "
+                f"vertebrate mitochondrial table against {std} under the standard "
+                f"table, so these sequences are mitochondrial")
+    return ("standard",
+            f"chosen by measurement: {std} in-frame stop codons under the standard "
+            f"table against {mito} under the vertebrate mitochondrial table")
 
 
 def _provenance_note(s_src, t_src, s_header, t_header):
@@ -157,12 +204,21 @@ def run(payload: dict) -> dict:
     titv = round(ti / tv, 3) if tv else "unknown"
 
     # ---- reading frame
+    # The code is settled first, scoring each table on its own best frame,
+    # because the frame search itself depends on it: hunting an open reading
+    # frame in a mitochondrial gene with the nuclear table finds a short
+    # spurious one, since every TGA chops the real frame into fragments.
+    code_name, code_reason = _pick_genetic_code(payload, sur, tgt)
+    codon_table = GENETIC_CODES[code_name]
+
     if cds_start >= 0:
-        frame, orf_start, prot_s = cds_start % 3, cds_start, translate(sur, cds_start % 3)
+        frame, orf_start = cds_start % 3, cds_start
         frame_src = f"user-declared CDS start {cds_start}"
     else:
-        frame, orf_start, prot_s = longest_orf(sur)
-        frame_src = f"longest ORF across 6 frames (frame {frame}, start {orf_start})"
+        frame, orf_start, _ = longest_orf(sur, code=code_name)
+        frame_src = (f"longest ORF across 6 frames under the {code_name} code "
+                     f"(frame {frame}, start {orf_start})")
+    prot_s = translate(sur, frame, code=code_name)
 
     # ---- codon-level classification, walking the ALIGNMENT in surrogate frame
     nonsyn, syn, frameshift_risk = [], [], []
@@ -190,8 +246,8 @@ def run(payload: dict) -> dict:
             continue
         if s_cod == t_cod:
             continue
-        s_aa = CODON_TABLE.get(s_cod, "X")
-        t_aa = CODON_TABLE.get(t_cod, "X")
+        s_aa = codon_table.get(s_cod, "X")
+        t_aa = codon_table.get(t_cod, "X")
         rec = {"codon_index": c, "nt_start": nt0,
                "surrogate_codon": s_cod, "target_codon": t_cod,
                "surrogate_aa": s_aa, "target_aa": t_aa,
@@ -227,6 +283,13 @@ def run(payload: dict) -> dict:
 
     top = nonsyn[:25]
     cites = [
+        {"id": "GN-S0", "kind": "method", "label": "Genetic code used",
+         "value": code_name,
+         "note": code_reason + ". A mitochondrial gene read with the nuclear "
+                 "table scatters stop codons through an intact protein and makes "
+                 "the synonymous / nonsynonymous split meaningless, so the table "
+                 "is decided by counting in-frame stops rather than by trusting "
+                 "a FASTA header."},
         {"id": "GN-S1", "kind": "input", "label": "Surrogate (living) sequence",
          "value": f"{sh[:70]} - {len(sur)} nt - {s_src}",
          "detail": f"{s_n} record(s) parsed; first record used."},

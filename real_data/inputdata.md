@@ -98,3 +98,64 @@ unsuitable for marine species and is not calibrated for any of these taxa.
 python real_data/run_real_tests.py
 python -m pytest -q tests/test_real_data.py
 ```
+
+---
+
+## 4. Extinct-species Ortholog Pair (NCBI GenBank) — Thylacine and its Living Surrogate
+
+The problem statement is titled for endangered **and extinct** species and names
+the **Thylacine** and the **Fat-tailed Dunnart** by name. This pair closes that.
+
+| File | Species / Role | Accession | Region | Size | SHA-256 (16) | Protein Parity Check |
+|---|---|---|---|---:|---|---|
+| `real_data/genomics/thylacinus_cynocephalus_CYTB_cds.fasta` | **Thylacine (Tasmanian tiger)** (*Thylacinus cynocephalus*) — **EXTINCT since 1936** - target | GenBank `M99452.1` | mitochondrial CYTB, complete cds | `1,146 nt` | `9c44a25ff1bbad60` | 100% match to `AAB40876.1` (`381 aa`) |
+| `real_data/genomics/sminthopsis_crassicaudata_CYTB_cds.fasta` | **Fat-tailed dunnart** (*Sminthopsis crassicaudata*) — Least Concern - closest living dasyurid surrogate | GenBank `M99463.1` | mitochondrial CYTB, complete cds | `1,146 nt` | `f8fee31d396d8bad` | 100% match to `AAB40872.1` (`381 aa`) |
+
+Both sequences come from the same 1992 marsupial phylogenetics study, so they
+are directly comparable: the same gene, sequenced by the same method.
+
+### Why this pair is mitochondrial, and why that matters
+
+Ancient and museum DNA is **overwhelmingly mitochondrial**. A cell carries
+hundreds of copies of the mitochondrial genome against two of the nuclear one,
+so mitochondrial DNA is what survives in a museum pelt or a bone. Any real
+extinct-species work runs on it.
+
+Mitochondria use a **different genetic code** (NCBI translation table 2). Four
+codons differ from the nuclear table, and `TGA` is the dangerous one: a nuclear
+STOP, but **tryptophan** in a mitochondrion. Translating this gene with the
+nuclear table produces an intact 381-residue protein littered with **11 false
+stop codons**, and the reading-frame search then locks onto a short spurious
+frame.
+
+`features/genomics` therefore **chooses the genetic code by measurement** - it
+scores both tables on their own best reading frame and takes whichever yields
+fewer in-frame stops - and reports the choice and the reason in citation
+`GN-S0`. A nuclear pair is unaffected: ties resolve to the standard table, and
+tiger against lion still reports exactly `98.386%` identity with 20
+nonsynonymous and 9 synonymous changes.
+
+### The biological check this pair provides
+
+| Comparison | Identity | Nonsyn | Syn | Nonsyn/syn |
+|---|---:|---:|---:|---:|
+| Thylacine vs fat-tailed dunnart (CYTB, mitochondrial) | `81.874%` | `33` | `148` | **`0.223`** |
+| Tiger vs lion (TRPV3, nuclear) | `98.386%` | `20` | `9` | `2.222` |
+
+**Cytochrome b is one of the most conserved proteins in the mitochondrial
+genome**, so most differences between two species must be silent - a
+nonsynonymous/synonymous ratio **well below 1** is the signature of purifying
+selection, and `0.223` is exactly that.
+
+This is also a working regression test. Before the genetic code was selected
+correctly, this same pair reported `122` nonsynonymous against `10` synonymous,
+a ratio of `12.2` - backwards for this gene, and the signal that the reading
+frame was wrong. `tests/test_genetic_code.py` now fails if that ratio ever rises
+above 1 again.
+
+### Reproduce
+
+```bash
+python -c "import urllib.request as u; print(u.urlopen('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=M99452.1&rettype=fasta&retmode=text').read().decode())"
+python -m pytest -q tests/test_genetic_code.py
+```

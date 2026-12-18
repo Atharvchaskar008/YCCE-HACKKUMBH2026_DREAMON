@@ -73,19 +73,65 @@ def parse_fasta(text, max_records=50):
     return out
 
 
-def translate(seq, frame=0):
+# The vertebrate mitochondrial genetic code (NCBI translation table 2).
+#
+# This is not an optional nicety for this project. Ancient and museum DNA is
+# overwhelmingly mitochondrial, because a cell carries hundreds of copies of
+# the mitochondrial genome against two of the nuclear one, so it is what
+# survives in a thylacine pelt or a mammoth bone. Translating such a sequence
+# with the nuclear code produces a protein littered with stop codons - every
+# TGA reads as a stop instead of tryptophan - and the sequence looks like
+# nonsense when it is perfectly intact.
+#
+# Four codons differ from the nuclear table:
+#   TGA  stop -> W (tryptophan)
+#   ATA  I    -> M (methionine)
+#   AGA  R    -> stop
+#   AGG  R    -> stop
+MITO_VERTEBRATE_TABLE = dict(CODON_TABLE)
+MITO_VERTEBRATE_TABLE.update({"TGA": "W", "ATA": "M", "AGA": "*", "AGG": "*"})
+
+GENETIC_CODES = {
+    "standard": CODON_TABLE,
+    "vertebrate_mitochondrial": MITO_VERTEBRATE_TABLE,
+}
+
+
+def genetic_code(name):
+    """Look a code up by name, refusing an unknown one rather than guessing.
+
+    Falling back to the standard table on a typo would silently mistranslate a
+    mitochondrial gene, which is exactly the failure this exists to prevent.
+    """
+    try:
+        return GENETIC_CODES[name]
+    except KeyError:
+        raise ValueError(
+            f"unknown genetic code {name!r}; available: {sorted(GENETIC_CODES)}"
+        ) from None
+
+
+def translate(seq, frame=0, code="standard"):
+    """Translate in one frame. `code` defaults to the standard nuclear table,
+    so every existing caller is unaffected."""
+    table = code if isinstance(code, dict) else genetic_code(code)
     out = []
     for i in range(frame, len(seq) - 2, 3):
-        out.append(CODON_TABLE.get(seq[i:i + 3], "X"))
+        out.append(table.get(seq[i:i + 3], "X"))
     return "".join(out)
 
 
-def longest_orf(seq):
-    """Best (frame, start_nt, protein) across 6 frames. Ties break on lowest frame."""
+def longest_orf(seq, code="standard"):
+    """Best (frame, start_nt, protein) across 6 frames. Ties break on lowest frame.
+
+    `code` must match the sequence: searching a mitochondrial gene with the
+    nuclear table finds a short spurious reading frame, because every TGA
+    reads as a stop and chops the real frame into fragments.
+    """
     best = (0, 0, "")
     for strand, s in (("+", seq), ("-", revcomp(seq))):
         for frame in range(3):
-            prot = translate(s, frame)
+            prot = translate(s, frame, code=code)
             cur, start = [], None
             for i, aa in enumerate(prot):
                 if aa == "M" and start is None:

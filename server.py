@@ -120,6 +120,17 @@ PRESETS = {
                  "protein ABG37018.1); both 954 nt CDS verified 100% against published proteins.",
          "fields": {"surrogate_fasta": "real_data/genomics/elephas_maximus_MC1R_cds.fasta",
                     "target_fasta": "real_data/genomics/mammuthus_primigenius_MC1R_cds.fasta"}},
+        {"id": "thylacine-vs-dunnart",
+         "label": "Thylacine vs fat-tailed dunnart (real, NCBI, EXTINCT species)",
+         "note": "The thylacine has been extinct since 1936, so this is museum "
+                 "DNA. Both sequences are mitochondrial cytochrome b (NCBI "
+                 "M99452.1 and M99463.1), translated with the vertebrate "
+                 "mitochondrial code and verified 100% against the published "
+                 "proteins AAB40876.1 and AAB40872.1. Ancient and museum DNA is "
+                 "overwhelmingly mitochondrial, because a cell carries hundreds "
+                 "of copies of that genome and only two of the nuclear one.",
+         "fields": {"surrogate_fasta": "real_data/genomics/sminthopsis_crassicaudata_CYTB_cds.fasta",
+                    "target_fasta": "real_data/genomics/thylacinus_cynocephalus_CYTB_cds.fasta"}},
         {"id": "planted-truth",
          "label": "Synthetic pair with planted truth (accuracy test)",
          "note": "SYNTHETIC. 12 protein-changing and 36 silent differences were planted here "
