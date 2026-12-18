@@ -20,7 +20,7 @@
  *                            depend on this worker running.
  */
 
-const VERSION = "dreamon-field-v1";
+const VERSION = "dreamon-field-v2";
 const SHELL = [
   "/field/",
   "/field/index.html",
@@ -28,6 +28,7 @@ const SHELL = [
   "/field/field.js",
   "/field/i18n.js",
   "/field/map.js",
+  "/field/icons.js",
   "/field/manifest.webmanifest",
   "/real_data/habitat/central_india_tiger_climate_elev.csv",
 ];

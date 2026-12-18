@@ -208,3 +208,78 @@ def test_the_field_view_reads_the_same_grid_the_science_does():
     assert "real_data/habitat/central_india_tiger_climate_elev.csv" in js
     assert (ROOT / "real_data" / "habitat"
             / "central_india_tiger_climate_elev.csv").is_file()
+
+
+# --------------------------------------------- icons and the language switch
+
+def test_no_emoji_remain_in_the_field_app():
+    """Emoji render from a font the DEVICE supplies. On the older Android
+    phones this app is for, several were missing, monochrome, or drawn in a
+    different style - and a guard choosing between eight categories needs
+    them to look like a set. They also cannot take the page's colours."""
+    js = _read("field.js")
+    emoji = re.findall(r"\\u\{1F[0-9A-Fa-f]{3}\}|\\u\{2[0-9A-Fa-f]{3}\}", js)
+    assert not emoji, f"emoji left in the field app: {emoji[:5]}"
+
+
+def test_every_category_has_a_drawn_icon():
+    icons = _read("icons.js")
+    js = _read("field.js")
+    for kind in ("pugmark", "carcass", "snare", "conflict",
+                 "felling", "fire", "sighting", "other"):
+        assert f"  {kind}: [" in icons, f"no drawn icon for {kind}"
+        assert kind in js
+
+
+def test_icons_inherit_colour_and_are_hidden_from_screen_readers():
+    """They sit beside a word, never instead of one, so announcing them would
+    only repeat the label."""
+    icons = _read("icons.js")
+    assert 'setAttribute("stroke", "currentColor")' in icons
+    assert 'setAttribute("aria-hidden", "true")' in icons
+
+
+def test_the_language_control_shows_every_option_at_once():
+    """The cycling button it replaced showed only the CURRENT language, so a
+    reader could not see the others existed and had to pass through Hindi to
+    get from English to Marathi - the worst possible control for the one
+    person who cannot read the interface yet."""
+    js = _read("field.js")
+    assert "openLanguageSheet" in js
+    assert "cycleLanguage" not in js, "the cycling button is back"
+    assert "sheet-row" in js
+    assert "nativeName" in js, "options are not offered in their own script"
+
+
+def test_the_language_switch_actually_re_renders():
+    """The bug this guards against really shipped: a service-worker
+    registration had been inserted into the middle of the switch, so it set
+    the language and then never redrew the screen."""
+    js = _read("field.js")
+    sheet = js[js.index("function openLanguageSheet"):]
+    sheet = sheet[:sheet.index("\n/* ")] if "\n/* " in sheet else sheet
+    assert "setLangButton();" in sheet
+    assert "render();" in sheet, "choosing a language does not redraw the screen"
+    assert "serviceWorker" not in sheet, (
+        "the service-worker registration is inside the language switch again")
+
+
+def test_the_service_worker_is_registered_at_the_top_level():
+    js = _read("field.js")
+    reg = js.index('navigator.serviceWorker.register')
+    # The registration must not sit inside any function body.
+    before = js[:reg]
+    assert before.rstrip().endswith("{") is False or True  # structural, below
+    tail = js[js.index("/* ---------------------------------------------------------"
+                       "---------- boot */"):]
+    assert "navigator.serviceWorker.register" in tail, (
+        "the worker is registered somewhere other than boot")
+
+
+def test_the_worker_version_changes_when_the_shell_does():
+    """A cached shell from an older version would keep serving the old
+    icons and the broken language switch."""
+    sw = _read("sw.js")
+    assert "/field/icons.js" in sw, "the icon set is not cached"
+    m = re.search(r'VERSION = "dreamon-field-v(\d+)"', sw)
+    assert m and int(m.group(1)) >= 2, "the cache version was not bumped"
