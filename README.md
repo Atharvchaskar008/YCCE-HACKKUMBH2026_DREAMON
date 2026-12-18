@@ -3,6 +3,17 @@
 **Conservation Genomics, CRISPR Safety & Ecological Decision-Support Workbench**  
 YCCE HackKumbh 2026 · Track SDG-02 · *Genetic Rescue of Endangered and Extinct Species*
 
+**Live dashboard: [dreamon-green.vercel.app](https://dreamon-green.vercel.app)** ·
+[Source](https://github.com/Atharvchaskar008/YCCE-HACKKUMBH2026_DREAMON) ·
+[Plain-English brief](docs/MENTOR_BRIEF.md)
+
+> The hosted copy runs the **same handler and the same engines** as the local server - it is not
+> a cut-down build. Two things differ, both forced by serverless hosting: saved runs live in
+> `/tmp` and do not outlive the instance, and a function is cut off after a fixed number of
+> seconds, so **the first heavy run after the site has been idle can time out on the
+> genetic-rescue optimizer or the coupled pipeline - press Run again and it completes.** For an
+> unhurried demonstration, run it locally with `python server.py`.
+
 A species reduced to **12 surviving individuals** faces two simultaneous collapse clocks: random mating inside a tiny founder pool erodes heterozygosity and fixes deleterious variants, while a **+2.5 °C** climate shock shrinks and fractures suitable habitat—and even losing a single bridge cell in a landscape can split one connected forest into two isolated fragments.
 
 **DREAMON** connects real comparative genomics, genome-wide CRISPR off-target safety auditing, four-arm diploid population genetics simulation, and climate-stressed spatial habitat & connectivity modeling inside a deterministic, locally runnable workbench. All core scientific calculations run dynamically on supplied inputs with zero hardcoded answers and zero language-model arithmetic.

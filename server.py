@@ -13,6 +13,7 @@ import re
 import sys
 import importlib
 import mimetypes
+import tempfile
 import traceback
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -32,7 +33,19 @@ from shared.narrate import narrate, lab_guide, LAB_GUIDE  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
-RUNS_DIR = ROOT / ".runs"
+# Where saved runs are written. A serverless host mounts the deployment read
+# only and gives you /tmp, so the directory is configurable and the store below
+# degrades to memory rather than refusing to start.
+def _default_runs_dir() -> Path:
+    override = (os.environ.get("DREAMON_RUNS_DIR") or "").strip()
+    if override:
+        return Path(override)
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return Path(tempfile.gettempdir()) / "dreamon-runs"
+    return ROOT / ".runs"
+
+
+RUNS_DIR = _default_runs_dir()
 MAX_BODY = 8 * 1024 * 1024  # 8 MiB; FASTA uploads are small by policy
 
 FEATURES = {
@@ -126,9 +139,18 @@ class RunStore:
     """Saved runs are immutable: once written, never mutated."""
 
     def __init__(self):
-        RUNS_DIR.mkdir(exist_ok=True)
         self._mem = {}
         self._order = []
+        # Persistence is a convenience, not a requirement. If the filesystem is
+        # read only - as it is on a serverless host - the store keeps runs in
+        # memory for the life of the process and says so, rather than taking
+        # the whole server down at import time.
+        self.persistent = True
+        try:
+            RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.persistent = False
+            return
         for f in sorted(RUNS_DIR.glob("*.json")):
             try:
                 r = json.loads(f.read_text(encoding="utf-8"))
@@ -143,9 +165,14 @@ class RunStore:
             return self._mem[rid]
         self._mem[rid] = result
         self._order.append(rid)
-        (RUNS_DIR / f"{rid}.json").write_text(
-            json.dumps(result, indent=2), encoding="utf-8"
-        )
+        if self.persistent:
+            try:
+                (RUNS_DIR / f"{rid}.json").write_text(
+                    json.dumps(result, indent=2), encoding="utf-8"
+                )
+            except OSError:
+                # Lost the disk mid-session; keep serving from memory.
+                self.persistent = False
         return result
 
     def get(self, rid):
