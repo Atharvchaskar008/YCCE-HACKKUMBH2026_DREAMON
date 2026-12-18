@@ -1,0 +1,11 @@
+# Development only. The production deployment must stay dependency-light, so
+# nothing here belongs in requirements.txt: the server runs on the standard
+# library plus numpy, and must keep running if none of these are installed.
+#
+# These exist to CHECK our own implementations against the tools the problem
+# statement names. We wrote our own aligner, off-target index and
+# Wright-Fisher simulator so the whole workbench runs offline with every
+# weight visible - but that is only worth claiming if the agreement is
+# measured rather than asserted.
+msprime>=1.3        # coalescent simulator, for the population model
+biopython>=1.83     # reference pairwise aligner, for the alignment
