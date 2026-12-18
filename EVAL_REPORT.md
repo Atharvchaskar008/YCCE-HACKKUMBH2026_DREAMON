@@ -184,3 +184,112 @@ Every hostile input was tested via `scripts/stage_rehearsal.py` with `--delta-te
 | Header with no sequence | 2 | 1,674.9 | Refused with readable message (`record 'just_a_header' has a header but no sequence`) | **PASS** |
 | 200 kb sequence | 2 | 1,038.2 | Refused in 1.0 s with explicit stage cap stated (`25,000 nt` live-stage cap; overridable via `--max-stage-nt`) | **PASS** |
 | Lowercase bases + CRLF + blank lines | 0 | 5,058.3 | Parsed identically to clean uppercase (`identity=97.834%`, `nonsyn=21`, `syn=21`) | **PASS** |
+
+---
+
+## 9. Cross-validation against the tools the problem statement names
+
+The sheet names **msprime**, **Biopython / MAFFT**, **Cas-OFFinder** and
+**Doench** scoring. We implemented our own versions so the workbench runs
+offline with no dependency and every weight visible on screen. That is
+defensible, but only if the agreement is **measured** rather than asserted.
+
+Both reference tools are development-only dependencies
+(`requirements-dev.txt`); the server runs without them.
+
+### 9.1 Wright-Fisher against msprime 1.4.5
+
+```bash
+python scripts/validate_population.py
+```
+
+A population of ancestral size 10,000 crashes to
+**Ne 50** and stays there. The diversity remaining, as a fraction of
+the ancestral level, is exactly what our analytical curve
+`He(t) = He(0)(1 - 1/2Ne)^t` predicts.
+
+| Generation | Ours (retained) | msprime | Disagreement |
+|---:|---:|---:|---:|
+| 12 | 0.8864 | 0.8754 | 1.24% |
+| 25 | 0.7778 | 0.7952 | 2.24% |
+| 37 | 0.6894 | 0.7229 | 4.85% |
+| 50 | 0.6050 | 0.6210 | 2.64% |
+
+**Worst disagreement 4.85%, mean
+2.74%**, across 5 replicates at
+seed 42. A coalescent estimate from 25 samples carries its own
+sampling error, so a few percent is expected.
+
+> **A first version of this check was meaningless, and is recorded here
+> rather than quietly replaced.** It compared a *constant-size* population
+> against the decay curve. A population at constant Ne is flat in
+> expectation, so it measured sampling noise: the figures swung by a factor
+> of sixty between generations and would have been reported as a validation.
+> The script now simulates the bottleneck our model actually simulates.
+
+**What this does and does not validate.** This validates neutral drift and nothing else. It does NOT validate our mate-choice, Allee or carrying-capacity terms, which msprime has no equivalent of. A coalescent estimate from 25 samples also carries its own sampling error, so a few percent of disagreement is expected and is not evidence that either model is wrong.
+
+### 9.2 Banded Needleman-Wunsch against Biopython 1.89
+
+```bash
+python scripts/crosscheck_alignment.py
+```
+
+Scoring matched on both sides (match +2, mismatch -3, gap -5, matched on both sides), so the comparison is of the
+algorithm and not of two scoring schemes.
+
+| Pair | Ours | Biopython | Difference |
+|---|---:|---:|---:|
+| Amur tiger vs African lion (nuclear TRPV3) | 98.386% | 98.278% | 0.108 |
+| Amur tiger vs domestic cat (nuclear TRPV3) | 97.834% | 97.718% | 0.116 |
+| Woolly mammoth vs Asian elephant (nuclear MC1R) | 99.371% | 99.446% | 0.075 |
+| Fat-tailed dunnart vs thylacine (mitochondrial CYTB) | 81.874% | 81.778% | 0.096 |
+
+**Worst difference: 0.116 percentage points.**
+
+Until now the banded aligner was only ever checked against **our own** naive
+full matrix. Two implementations of one idea agreeing proves less than one
+agreeing with somebody else's.
+
+**What a difference means.** Aligners differ in how they treat gaps at the ends of a sequence and in how they break ties between equally-scoring paths, so two correct implementations can return different alignments with the same score. A difference of a few hundredths of a percentage point in identity is that, not an error. A difference large enough to change a conclusion would be.
+
+### 9.3 Off-target search
+
+Our pigeonhole seed index is proved to return an **identical hit set** to
+exhaustive search, 65x faster. **Cas-OFFinder was not run**: it is distributed
+as a platform binary rather than a Python package, and installing one inside
+this prototype would add exactly the kind of dependency the offline guarantee
+is built to avoid. The exhaustive comparison is an internal check and is
+labelled as one.
+
+### 9.4 On-target scoring
+
+**Not calibrated, and the result now says exactly why.** Our score restates
+the *form* of Doench's model with every weight visible. Rule Set 2 is a
+gradient-boosted regression over thousands of features fitted to measured
+cutting in a specific cell line; reimplementing it faithfully needs its
+published coefficient tables, which this prototype does not ship.
+**Inventing coefficients to fill the gap would be worse than restating the
+form honestly.**
+
+What would make it calibrated: a set of guides with measured cutting
+efficiency in the target organism, then a fit of these weights against it.
+No public dataset provides that for any species here. Until then the score
+**ranks guides against each other on one input** and says nothing about how
+well any of them would cut.
+
+---
+
+## 10. Honest gaps, restated
+
+These stay until they are genuinely closed. The list is the reason the rest
+of this report is worth believing.
+
+| Gap | Why it is still here |
+|---|---|
+| **The population founders are synthetic** | Real studbook or pedigree data is held by breeding programmes and needs an institutional relationship. The equations are standard; the starting population is not a real one. |
+| **The trophic ratio is 0.9575, BELOW 1** | Plant production falls faster than area (24.96% vs 23.1%) but prey-limited capacity falls slightly slower, because the cells lost are the low-productivity ones. **It must not be described as amplification.** |
+| **Rare IUPAC ambiguity codes are refused** | `B D H K M R S V W Y` are rejected while `N` is accepted. A judge uploading an archival sequence carrying them cannot proceed. The refusal is readable, so it is a functional gap rather than a crash. |
+| **On-target scoring is not calibrated** | See 9.4. |
+| **Cas-OFFinder was not run** | See 9.3. |
+| **Marathi and Hindi are unreviewed** | The field interface ships three languages; the incident categories have not been checked by a native speaker, and those are the words the job is done in. |

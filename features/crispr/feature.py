@@ -381,7 +381,16 @@ def run(payload: dict) -> dict:
                   "x0.2 if polyT",
          "detail": "A transparent declared-weight feature model. This is NOT Doench Rule Set 2 / "
                    "Azimuth; no trained gradient-boosting table is used and the numbers must not "
-                   "be quoted as such."},
+                   "be quoted as such. Rule Set 2 is a gradient-boosted regression over "
+                   "thousands of position and nucleotide features, fitted to measured cutting "
+                   "in a specific cell line; reimplementing it faithfully needs its published "
+                   "coefficient tables, which this prototype does not ship, and inventing "
+                   "coefficients to fill the gap would be worse than restating the form "
+                   "honestly. What would make this score calibrated rather than ordinal: a set "
+                   "of guides with measured cutting efficiency in the target organism, then a "
+                   "fit of these weights against it. Until then the score RANKS guides against "
+                   "each other on one input and says nothing about how well any of them would "
+                   "cut."},
         {"id": "CR-S5", "kind": "assumption", "label": "Specificity model (MIT/CFD-STYLE)",
          "value": "aggregate = 100 / (100 + 100 * sum of single-hit scores)",
          "detail": "Single-hit score uses the declared 20-position weight vector in "
@@ -597,6 +606,10 @@ def run(payload: dict) -> dict:
             "These scores rank guides against each other on this input. They are not calibrated "
             "to experimental cutting efficiency and must not be used to select a guide for "
             "laboratory or field use without wet-lab validation.",
+            "The on-target score restates the FORM of Doench's model with every weight visible, "
+            "not its trained coefficients; calibrating it would need guides with measured "
+            "cutting efficiency in the target organism, which no public dataset provides for "
+            "any species here.",
             "A guide marked LOW risk here can still have off-targets outside the scanned "
             "sequence; absence of evidence is not evidence of specificity.",
             "The multiplex selector optimises specificity and collision-freedom only; it does "
