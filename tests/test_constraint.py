@@ -53,10 +53,18 @@ def test_end_to_end_genomics_applies_constraint_on_felid_trpv3():
     cites = {c["id"]: c for c in res["citations"]}
     assert "GN-S12" in cites
     assert "Zoonomia-style constraint from the 3 orthologs held locally" in cites["GN-S12"]["value"]
-    # Constrained/semi-constrained codons must rank above tolerant ones at equal class switch
-    rows = res["tables"][0]["rows"]
-    assert len(rows[0]) == 9
-    assert any(r[8] in ("semi-constrained", "tolerant", "constrained") for r in rows)
+    # Constrained/semi-constrained codons must rank above tolerant ones at equal class switch.
+    #
+    # Looked up by name rather than by position. This originally asserted a row
+    # length of 9 and read column 8, which made it fail whenever a column was
+    # ADDED to the table even though nothing it cares about had changed. The
+    # intent is that the constraint column exists and is populated, and that is
+    # what it now checks.
+    table = next(t for t in res["tables"] if t["id"] == "GN-T1")
+    col = table["columns"].index("constraint")
+    rows = table["rows"]
+    assert len(rows[0]) == len(table["columns"]), "a row does not match the header"
+    assert any(r[col] in ("semi-constrained", "tolerant", "constrained") for r in rows)
 
 
 def test_unrelated_locus_reports_unknown_constraint_honestly():
