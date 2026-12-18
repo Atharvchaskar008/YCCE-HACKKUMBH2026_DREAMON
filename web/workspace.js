@@ -69,7 +69,6 @@ export function buildRail(go) {
     b.dataset.view = id;
     return b;
   };
-  document.querySelector(".logo").append(icon("species"));
   document.getElementById("collapse").append(icon("collapse"));
   document.getElementById("start-tools").append(nav("new"), nav("history"));
   for (const [name, items] of groups) {

@@ -1,0 +1,68 @@
+* {box-sizing:border-box}
+html {scroll-snap-type:y mandatory;scroll-behavior:smooth;scroll-padding:0}
+body {margin:0;color:#193e28;background:#eff1d5;font:16px Arial,sans-serif;--edge:5vw}
+a,button {color:inherit;text-decoration:none}
+button {background:none;border:0;padding:10px 0;font:inherit;cursor:pointer}
+:focus-visible {outline:3px solid #386c29;outline-offset:6px}
+.sky,canvas {position:fixed;inset:0;pointer-events:none}
+.sky {
+  z-index:-1;overflow:hidden;
+  background:radial-gradient(ellipse at 12% 36%,#fffef0 1%,transparent 53%),
+    radial-gradient(ellipse at 63% 27%,#fff9d5 0%,transparent 40%),
+    radial-gradient(ellipse at 24% 84%,#f8efc9 0%,transparent 32%),
+    linear-gradient(122deg,#f6f2cb,#dae4bf 52%,#94b78a);
+}
+.sky:before {content:"";position:absolute;inset:0;opacity:.09;mix-blend-mode:multiply;
+  background:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' width='180' height='180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.85' d='M0 0h180v180H0z'/%3E%3C/svg%3E")}
+.orbit,.orbit:after {position:absolute;border:1px solid #fff9;border-radius:50%}
+.orbit {width:min(50vw,76vh);aspect-ratio:1;left:65%;top:50%;transform:translate(-50%,-50%)}
+.orbit:after {content:"";inset:5% -5% -5% 5%;border-left-color:transparent}
+header,footer {position:fixed;z-index:2;left:0;right:0;display:flex;align-items:center;padding:0 var(--edge)}
+header {top:0;height:clamp(72px,11vh,106px);gap:7vw;font-size:15px}
+.brand,nav,.enter,.next {display:flex;align-items:center}
+.brand {font-size:clamp(18px,1.6vw,26px);font-weight:600;letter-spacing:-.055em;gap:9px}
+nav {gap:3vw}
+nav a {padding:8px 0;border-bottom:1px solid transparent}
+nav a:hover,nav [aria-current] {border-color:currentColor}
+.enter {background:#173e26;color:#ffffee;padding:13px 23px;border-radius:40px;margin-left:auto;gap:18px}
+.enter:hover {background:#325b36}
+.enter span {font-size:19px}
+section {min-height:100svh;display:flex;align-items:center;scroll-snap-align:start;padding:110px var(--edge);scroll-snap-stop:always}
+.copy {position:relative;padding-left:2.4vw;border-left:1px solid #25492c40}
+.copy:before {content:"";position:absolute;left:-6px;top:1px;width:11px;height:11px;border-radius:50%;background:#25492c}
+small,footer {font-size:11px;text-transform:uppercase;letter-spacing:.14em;font-weight:600}
+small {display:block;margin-bottom:24px}
+h1,h2 {font-size:clamp(40px,4.95vw,106px);font-weight:400;line-height:1.02;letter-spacing:-.065em;margin:0}
+p {font-size:clamp(17px,1.43vw,25px);line-height:1.42;letter-spacing:-.025em;max-width:22em;margin:1.2em 0 2em}
+.next {gap:40px;width:max-content;border-bottom:1px solid;padding-bottom:5px;font-size:16px}
+.next span {font-size:26px;transition:transform .3s}
+.next:hover span {transform:translateX(6px)}
+footer {bottom:2.8vh;justify-content:space-between;font-size:10px}
+footer button {text-transform:inherit;letter-spacing:inherit}
+footer a {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;padding:10px}
+footer span,footer a {background:#f8f9e4db;border-radius:24px;padding:9px 14px}
+@supports (animation-timeline:view()) {
+  @media (prefers-reduced-motion:no-preference) and (min-height:600px) {
+    .copy {animation:reveal linear both;animation-timeline:view();animation-range:entry 0% exit 100%}
+    @keyframes reveal {
+      0%,100% {opacity:.2;filter:blur(5px)}
+      28%,72% {opacity:1;filter:none}
+    }
+  }
+}
+@media(max-width:760px),(max-aspect-ratio: 9/10) {
+  header {font-size:13px;height:70px}
+  .brand svg {width:25px}
+  nav {display:none}
+  .enter {padding:9px 14px;gap:7px}
+  section {align-items:flex-start;padding: max(90px,13svh) 6vw 38svh}
+  .copy {padding-left:5vw}
+  small {font-size:10px;margin-bottom:15px}
+  h1,h2 {font-size:clamp(30px,9vw,64px)}
+  p {font-size:16px;max-width:85%;margin:15px 0 20px}
+  .orbit {width:75vw;top:78%;left:60%}
+  footer {font-size:9px;bottom:0;background:linear-gradient(transparent,#eff1d5);padding-block:10px}
+  footer a {display:none}
+}
+@media(max-height:560px) {header{position:absolute}footer a,footer span{display:none}section{padding-top:90px}p{max-width:42vw}}
+@media(prefers-reduced-motion:reduce) {html{scroll-behavior:auto;scroll-snap-type:none}.next span{transition:none}}
