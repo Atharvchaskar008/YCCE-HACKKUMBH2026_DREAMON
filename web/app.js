@@ -6,8 +6,10 @@
 import { el, button } from "./shared/ui.js";
 import { metricRow, dataTable, bulletList, citeLink } from "./shared/render.js";
 import { drawChart } from "./shared/charts.js";
+import { mountInspector } from "./inspector.js";
 
 const S = {
+  view: "inspector",
   features: [], activeFeature: null, readInputs: null,
   runs: [], current: null, defaultSeed: 20260101, lastRequest: null,
 };
@@ -21,14 +23,30 @@ const api = async (path, opts) => {
 };
 
 /* ------------------------------------------------------------------ boot */
+function setView(mode) {
+  S.view = mode;
+  const isInsp = mode === "inspector";
+  $("inspector-host").style.display = isInsp ? "block" : "none";
+  $("workbench-wrap").style.display = isInsp ? "none" : "block";
+  $("drawer-panel").style.display = isInsp ? "none" : "block";
+  $("main-layout").classList.toggle("full-work", isInsp);
+  $("nav-inspector").setAttribute("aria-current", String(isInsp));
+  if (isInsp) {
+    S.activeFeature = null;
+    markNav();
+  }
+}
+
 async function boot() {
+  $("nav-inspector").addEventListener("click", () => setView("inspector"));
   const info = await api("/api/features");
   S.features = info.features;
   S.defaultSeed = info.default_seed;
   S.defaultFeature = info.default_feature || (info.features[0] || {}).id;
   renderFeatureNav();
   await refreshRuns();
-  if (S.features.length) selectFeature(S.defaultFeature);
+  setView("inspector");
+  await mountInspector($("inspector-host"), $("print-report"));
 }
 
 function renderFeatureNav() {
@@ -77,6 +95,7 @@ function markNav() {
 
 /* -------------------------------------------------------------- the form */
 async function selectFeature(fid) {
+  setView("workbench");
   S.activeFeature = fid;
   markNav();
   const f = S.features.find((x) => x.id === fid);
@@ -185,6 +204,7 @@ function showRunError(msg) {
 
 /* ------------------------------------------------------------- the result */
 async function openRun(runId) {
+  setView("workbench");
   showResult(await api(`/api/runs/${runId}`));
 }
 
