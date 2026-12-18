@@ -493,7 +493,8 @@ def run(payload: dict) -> dict:
     ]
 
     return {
-        "title": f"Habitat scenario - baseline vs +{cfg['warming_c']:g} C",
+        "title": ("Food Chain & Carbon" if payload.get("focus") == "food"
+                  else f"Habitat scenario - baseline vs +{cfg['warming_c']:g} C"),
         "headline": headline + " " + food["headline"],
         "metrics": metrics + food["metrics"],
         "tables": tables + food["tables"],

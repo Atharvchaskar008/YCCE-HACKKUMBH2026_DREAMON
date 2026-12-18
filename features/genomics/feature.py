@@ -11,6 +11,7 @@ import json
 import time
 from pathlib import Path
 
+from features.constraint.scorer import apply_constraint
 from features.genomics.ancient import damage_profile
 from shared.bio import (
     AA_CLASS, CODON_TABLE, banded_nw, longest_orf, minimizer_anchors,
@@ -210,6 +211,7 @@ def run(payload: dict) -> dict:
                 + rec["nt_changes"] * 0.25, 3)
             nonsyn.append(rec)
 
+    cinfo = apply_constraint(sur, orf_start, nonsyn)
     nonsyn.sort(key=lambda r: (-r["priority"], r["codon_index"]))
     dnds = round(len(nonsyn) / len(syn), 3) if syn else "unknown"
 
@@ -257,7 +259,7 @@ def run(payload: dict) -> dict:
          "detail": "Ti/Tv near 2 is typical of real sequence divergence; a value near 0.5 "
                    "suggests random sequence rather than genuine homology."},
         {"id": "GN-S9", "kind": "assumption", "label": "Priority ranking",
-         "value": "stop(+2) + physicochemical class switch(+1) + 0.25 per changed base",
+         "value": "(stop(+2) + class_switch(+1) + 0.25*nt_changes) x constraint_multiplier",
          "detail": "A transparent triage ordering for human review. It is NOT a pathogenicity "
                    "prediction and no clinical significance is implied."},
         {"id": "GN-S11", "kind": "computation", "label": "Post-mortem deamination scan",
@@ -265,6 +267,10 @@ def run(payload: dict) -> dict:
                    f"decay ratio: {dmg['decay_ratio']}, reclassified: {dmg['reclassified']}"),
          "detail": (f"Terminal 10-bp rate={dmg['terminal_rate']}, pos-1 rate={dmg['pos1_rate']}, "
                     f"interior C->T/G->A baseline={dmg['interior_rate']}.")},
+        {"id": "GN-S12", "kind": "computation", "label": "Zoonomia-style local constraint",
+         "value": cinfo["source_label"],
+         "detail": (f"Constrained hits: {cinfo['constrained_hits']}, tolerant hits: {cinfo['tolerant_hits']}. "
+                    "Derived strictly from the 3 local felid TRPV3 orthologs (not 240-mammal Zoonomia).")},
     ]
 
     gt = DATA / "ground_truth.json"
@@ -296,7 +302,7 @@ def run(payload: dict) -> dict:
         {"id": "GN-M5", "label": "Fixed nonsynonymous edits", "value": len(nonsyn),
          "unit": "codons", "kind": "count",
          "note": "candidate functional loci after removing synonymous drift",
-         "cites": ["GN-S7", "GN-S6"]},
+         "cites": ["GN-S7", "GN-S6", "GN-S12"]},
         {"id": "GN-M6", "label": "Synonymous (neutral drift)", "value": len(syn),
          "unit": "codons", "kind": "count", "note": "reported, then excluded",
          "cites": ["GN-S7"]},
@@ -328,12 +334,12 @@ def run(payload: dict) -> dict:
     tables = [
         {"id": "GN-T1", "label": "Top candidate rescue loci (nonsynonymous, ranked)",
          "columns": ["codon", "nt start", "surrogate", "target", "aa change",
-                     "class change", "donor allele", "priority"],
+                     "class change", "donor allele", "priority", "constraint"],
          "rows": [[r["codon_index"], r["nt_start"], r["surrogate_codon"], r["target_codon"],
                    f"{r['surrogate_aa']}->{r['target_aa']}", r["class_change"],
-                   r["donor_allele"], r["priority"]] for r in top]
+                   r["donor_allele"], r["priority"], r.get("constraint", "unknown")] for r in top]
                  or [["unknown", "unknown", "unknown", "unknown", "no nonsynonymous change found",
-                      "unknown", "unknown", "unknown"]],
+                      "unknown", "unknown", "unknown", "unknown"]],
          "note": "Donor allele is the surrogate's codon - the healthy allele a rescue would "
                  "restore. Ranking is triage for human review, not a pathogenicity call."},
         {"id": "GN-T2", "label": "Synonymous changes excluded as neutral drift",

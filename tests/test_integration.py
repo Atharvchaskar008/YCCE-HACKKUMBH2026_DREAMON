@@ -1,8 +1,6 @@
 """Integration: the coupled pipeline and the HTTP surface."""
 import json
-import subprocess
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -72,22 +70,8 @@ def test_pipeline_rejects_one_sided_fasta():
 
 # ------------------------------------------------------------------- HTTP
 @pytest.fixture(scope="module")
-def server():
-    proc = subprocess.Popen([sys.executable, "server.py"], cwd=ROOT,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    base = "http://127.0.0.1:8765"
-    for _ in range(40):
-        try:
-            urllib.request.urlopen(base + "/api/features", timeout=1).read()
-            break
-        except Exception:
-            time.sleep(0.25)
-    else:
-        proc.terminate()
-        pytest.skip("server did not start")
-    yield base
-    proc.terminate()
-    proc.wait(timeout=10)
+def server(http_server):
+    return http_server
 
 
 def post(base, path, body):
@@ -101,14 +85,26 @@ def post(base, path, body):
 
 
 def test_all_modules_are_registered(server):
-    """The five original modules plus the two habitat tools, all built."""
+    """The original modules and all three wildlife corridor tools are built."""
     d = json.loads(urllib.request.urlopen(server + "/api/features").read())
     ids = {f["id"] for f in d["features"]}
     assert ids == {"pipeline", "genomics", "crispr", "population", "habitat",
-                   "weaklinks", "corridors"}
+                   "weaklinks", "corridors", "critical_habitat"}
     assert all(f["built"] for f in d["features"])
     # the dashboard opens on the habitat map, which is the demo's first question
     assert d["default_feature"] == "habitat"
+
+
+def test_dashboard_data_and_crossing_map(server):
+    def get(path):
+        return json.loads(urllib.request.urlopen(server + path).read())
+
+    assert get("/api/benchmarks") == json.loads((ROOT / "benchmark_results.json").read_text())
+    assert "tiger" in get("/data/iucn/status.json")
+    run = post(server, "/api/run", {"feature": "critical_habitat", "seed": 42,
+                                   "payload": {"demo": "continuous"}})
+    assert run["feature"] == "critical_habitat"
+    assert get("/api/runs/" + run["run_id"])["metrics"] == run["metrics"]
 
 
 def test_both_habitat_tools_are_registered_and_labelled(server):

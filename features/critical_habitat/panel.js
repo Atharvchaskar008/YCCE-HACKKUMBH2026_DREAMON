@@ -336,7 +336,7 @@ function mapView(parent, before, model, state, select, edit, tip, showSite) {
   return { reveal, port, destroy() { observer.disconnect(); cancelAnimationFrame(frame); } };
 }
 
-export function renderResult(host, result) {
+export function renderResult(host, result, onUpdate) {
   const style = el("link");
   style.rel = "stylesheet";
   style.href = new URL("./panel.css", import.meta.url);
@@ -454,6 +454,7 @@ export function renderResult(host, result) {
         if (!response.ok) throw new Error(updated.message);
         model = decode(updated);
         current = updated;
+        onUpdate?.(updated);
         const added = [...model.crossings].find(i => !crossings.has(i));
         state.newCrossing = matchMedia("(prefers-reduced-motion: reduce)").matches ? null : added;
         root.inert = false;
