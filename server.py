@@ -68,9 +68,50 @@ FEATURES = {
 DEFAULT_FEATURE = "habitat"
 
 # Static files we are willing to serve, by prefix.
-STATIC_PREFIXES = ("web/", "features/", "data/")
+STATIC_PREFIXES = ("web/", "features/", "data/", "real_data/")
 STATIC_SUFFIXES = (".html", ".js", ".css", ".json", ".svg", ".map", ".fasta", ".csv", ".txt")
 
+
+
+# Real, publicly sourced datasets offered as one-click presets in the dashboard.
+# Each entry names its provenance so the interface can state, on screen, exactly
+# what a run was fed - the modules themselves never assume real or synthetic.
+PRESETS = {
+    "genomics": [
+        {"id": "tiger-vs-lion",
+         "label": "Amur tiger vs African lion (real, Ensembl TRPV3)",
+         "note": "Close relatives. Ensembl ENSPTIG00000019488 vs ENSPLOG00000009747; "
+                 "both coding sequences verified 100% against Ensembl's published protein.",
+         "fields": {"surrogate_fasta": "real_data/genomics/panthera_tigris_TRPV3_cds.fasta",
+                    "target_fasta": "real_data/genomics/panthera_leo_TRPV3_cds.fasta"}},
+        {"id": "tiger-vs-cat",
+         "label": "Amur tiger vs domestic cat (real, Ensembl TRPV3)",
+         "note": "More distant relatives, so expect lower identity than the lion pair. "
+                 "ENSPTIG00000019488 vs ENSFCTG00005025000.",
+         "fields": {"surrogate_fasta": "real_data/genomics/panthera_tigris_TRPV3_cds.fasta",
+                    "target_fasta": "real_data/genomics/felis_catus_TRPV3_cds.fasta"}},
+        {"id": "planted-truth",
+         "label": "Synthetic pair with planted truth (accuracy test)",
+         "note": "SYNTHETIC. 12 protein-changing and 36 silent differences were planted here "
+                 "on purpose, so recovery can be scored against a known answer.",
+         "fields": {}},
+    ],
+    "crispr": [
+        {"id": "cat-locus",
+         "label": "Domestic cat TRPV3 locus, 34,454 bp (real, Ensembl)",
+         "note": "Real genomic span chrE1:13553687-13588140 of F.catus_Fca126_mat1.0.",
+         "fields": {"genome_fasta": "real_data/crispr/felis_catus_TRPV3_locus.fasta"}},
+        {"id": "lion-locus",
+         "label": "African lion TRPV3 locus, 30,419 bp (real, Ensembl)",
+         "note": "Real genomic span chrE2:34958092-34988510 of PanLeo1.0.",
+         "fields": {"genome_fasta": "real_data/crispr/panthera_leo_TRPV3_locus.fasta"}},
+        {"id": "planted-offtargets",
+         "label": "Synthetic genome with planted off-targets (accuracy test)",
+         "note": "SYNTHETIC. 11 off-target sites were planted across 2 decoy guides so the "
+                 "audit can be scored against a known answer.",
+         "fields": {}},
+    ],
+}
 
 def load_feature(fid):
     mod = importlib.import_module(f"features.{fid}.feature")
@@ -266,6 +307,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fail(400, "invalid_input", str(e))
         if path == "/api/copilot/questions":
             return self._send(200, {"questions": SUGGESTED_QUESTIONS})
+        if path == "/api/presets":
+            return self._send(200, {"presets": PRESETS})
         if path == "/api/labguide":
             return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":

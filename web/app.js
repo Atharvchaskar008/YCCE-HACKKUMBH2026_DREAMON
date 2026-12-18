@@ -298,6 +298,7 @@ async function renderFeatureView(host, fid) {
   try {
     const mod = await import(`/features/${fid}/panel.js`);
     S.readInputs = mod.renderForm(formHost);
+    await mountPresets(fid, formHost);
     S.renderResult = mod.renderResult || null;
     S.scenario = mod.scenario || null;
     if (S.scenario) S.scenario.clear();
@@ -1058,4 +1059,86 @@ function labFigures(run) {
   }
 
   return wrap.childNodes.length ? wrap : null;
+}
+
+
+/* ------------------------------------------------------------------ *
+ * One-click real datasets.
+ *
+ * Choosing a preset loads the actual cached file into the module's own
+ * text field, so the run goes through exactly the same code path as a
+ * hand-pasted sequence - nothing is special-cased for the demo. The
+ * provenance of the chosen dataset is printed under the control, so the
+ * screen always says whether this run is on real or synthetic input.
+ * ------------------------------------------------------------------ */
+
+let PRESETS = null;
+
+async function loadPresets() {
+  if (PRESETS) return PRESETS;
+  try {
+    const r = await fetch("/api/presets");
+    PRESETS = (await r.json()).presets || {};
+  } catch { PRESETS = {}; }
+  return PRESETS;
+}
+
+function findField(formHost, name) {
+  return formHost.querySelector(
+    `textarea[name="${name}"], textarea#${name}, [data-field="${name}"]`
+  ) || Array.from(formHost.querySelectorAll("textarea")).find((t) =>
+    (t.name || t.id || "").toLowerCase().includes(name.split("_")[0])
+  ) || null;
+}
+
+async function mountPresets(fid, formHost) {
+  const all = await loadPresets();
+  const list = all[fid];
+  if (!list || !list.length) return;
+
+  const box = el("div", "presets");
+  const lab = el("label", null, "Dataset");
+  lab.setAttribute("for", "preset-pick");
+  box.appendChild(lab);
+
+  const sel = el("select", null);
+  sel.id = "preset-pick";
+  sel.appendChild(el("option", null, "Choose a dataset to load..."));
+  list.forEach((p, i) => {
+    const o = el("option", null, p.label);
+    o.value = String(i);
+    sel.appendChild(o);
+  });
+  box.appendChild(sel);
+
+  const note = el("p", "presets-note tiny muted");
+  box.appendChild(note);
+
+  sel.addEventListener("change", async () => {
+    const p = list[Number(sel.value)];
+    if (!p) { note.textContent = ""; return; }
+    note.textContent = "Loading " + p.label + "...";
+    const names = Object.keys(p.fields || {});
+    if (!names.length) {
+      // No files to load: the module's own cached fixture is the default.
+      for (const t of formHost.querySelectorAll("textarea")) t.value = "";
+      note.textContent = p.note;
+      return;
+    }
+    try {
+      for (const name of names) {
+        const target = findField(formHost, name);
+        if (!target) continue;
+        const r = await fetch("/" + p.fields[name]);
+        if (!r.ok) throw new Error(p.fields[name] + " returned " + r.status);
+        target.value = await r.text();
+        target.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      note.textContent = p.note;
+    } catch (e) {
+      note.textContent = "Could not load this dataset: " + (e && e.message ? e.message : e);
+    }
+  });
+
+  formHost.insertBefore(box, formHost.firstChild);
 }

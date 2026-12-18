@@ -373,3 +373,32 @@ td.unknown, .is-unknown { color: var(--text-secondary); font-style: italic; }
 [data-theme="dark"] { --rung: #3a4049; }
 
 @media (prefers-reduced-motion: reduce) { .biovis * { animation: none !important; } }
+
+/* One-click dataset presets. */
+.presets {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.presets label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.presets select {
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface-1);
+  color: var(--text-primary);
+  max-width: 100%;
+}
+.presets-note { margin: 2px 0 0; line-height: 1.55; max-width: 74ch; }
