@@ -147,6 +147,16 @@ Full methodology, baseline comparisons, and honest scope disclosures live in **[
 
 Removing one bridge cell cuts the largest connected region roughly in half (`19 → 9`) while losing only 1 of 19 cells (`5.26%`), illustrating why area and graph connectivity must be evaluated together.
 
+### 4. Real Ensembl & Central India GBIF/ERA5 validation (`real_data/`)
+
+To validate DREAMON on real public datasets independently of the synthetic fixtures in `data/`, `real_data/` caches verified Ensembl `TRPV3` orthologs (*Panthera tigris altaica* `PanTig1.0`, *Panthera leo* `PanLeo1.0`, *Felis catus* `F.catus_Fca126_mat1.0`), a `34,454 bp` genomic locus, and a `12 × 16` (`192`-cell) Central India *Panthera tigris* landscape built from GBIF (`2,117` occurrences in `20.0–23.5° N, 77.0–81.5° E`), Copernicus DEM elevation, and Open-Meteo ERA5 2023 daily climate archive data:
+
+- **Comparative genomics:** Tiger vs. Lion (`98.386%` identity, `38` SNPs) scores closer than Tiger vs. Cat (`97.834%` identity, `51` SNPs), matching true felid phylogeny.
+- **Coupled 4-stage pipeline (`seed = 42`):** Scans `5,595` NGG PAMs across the real `34,454 bp` Cat `TRPV3` locus (`5.9 ms` scan), lowers random-mating extinction risk from `100.0% → 0.0%` (`He = 0.7517`), and finishes end-to-end in `4.86 s`.
+- **Central India connectivity & corridors:** Baseline suitability covers `104/192` cells with `12` articulation bridges (`1.68 ms`) and `2` Kruskal MST corridors (`1,800 km²`, connectivity `0.8173 → 0.9811`, `64.1%` resistance savings vs. straight-line paths); under `+2.5 °C` & `−8%` rainfall, suitable cells fall to `29/192` (`−72.1%`).
+
+Full source metadata and outputs: **[`real_data/inputdata.md`](real_data/inputdata.md)** and **[`real_data/outputdata.md`](real_data/outputdata.md)**.
+
 ### Reading map states & metrics accurately
 - **Suitable:** Meets the modeled climate/threshold criteria; does not prove field occupancy.
 - **Unknown (`"unknown"` / `null`):** Insufficient survey data; rendered hatched, excluded from habitat loss totals, and treated as a non-routable barrier in connectivity and corridor planners.
@@ -157,18 +167,73 @@ Removing one bridge cell cuts the largest connected region roughly in half (`19 
 
 ## Architecture
 
-DREAMON cleanly separates scientific computation (`features/*/feature.py`), shared integrity/sequence primitives (`shared/`), local HTTP routing and immutable storage (`server.py`), and a zero-build ES-module SVG/Canvas frontend (`web/` + `features/*/panel.js`).
+DREAMON cleanly separates scientific computation (`features/*/feature.py`), shared integrity and sequence primitives (`shared/`), local HTTP routing and immutable storage (`server.py`), and a zero-build ES-module SVG/Canvas frontend (`web/` + `features/*/panel.js`). Both **vertical layering** (UI $\rightarrow$ Server/CLI $\rightarrow$ Compute Engines $\rightarrow$ Data & Provenance) and **horizontal coupling** (`genomics` $\rightarrow$ `crispr` $\rightarrow$ `habitat` $\rightarrow$ `population`) are shown below:
 
 ```mermaid
-flowchart TD
-    UI["Browser Workbench & Inspector (web/, features/*/panel.js)"] --> SRV["Local Loopback Server (server.py :8765)"]
-    PRV["Critical Habitat Preview (features/critical_habitat/preview.py :8766)"] --> MOD_CH["Tarjan Bridge Detector (features/critical_habitat/)"]
-    SRV --> CORE["Core 4-Stage Pipeline (pipeline, genomics, crispr, habitat, population)"]
-    SRV --> INSP["Inspector & Copilot (features/inspector/)"]
-    CLI["CLI Evaluator & Benchmarks (run_eval.py, scripts/benchmark.py)"] --> CORE
-    MOD_CO["Corridor Planner (features/corridor/)"] --> CORE
-    CORE --> ENV["Provenance Envelope & Gates (shared/envelope.py, .runs/*.json)"]
-    INSP -. "Optional opt-in only" .-> EXT["Gemini API / Europe PMC"]
+flowchart TB
+    subgraph L1["1. Presentation and Entry Layer (Zero-Build Browser ES Modules and CLI)"]
+        direction LR
+        UI_INSP["Inspector and Copilot UI (web/inspector.js)"]
+        UI_WB["Coupled and Module Panels (web/app.js, features/*/panel.js)"]
+        UI_CH["Tarjan Bridge Preview (features/critical_habitat/preview.html)"]
+        CLI["CLI Evaluators (run_eval.py, real_data/run_real_tests.py)"]
+    end
+
+    subgraph L2["2. Routing, Provenance and Storage Layer (Local Loopback Only)"]
+        direction LR
+        SRV["Local HTTP Server (server.py :8765)"]
+        PRV["Standalone Preview Server (preview.py :8766)"]
+        ENV["Envelope and Evidence Gates (shared/envelope.py, SHA-256)"]
+        RUNS[".runs/ Immutable JSON Store and /api/ask Retrieval"]
+    end
+
+    subgraph L3["3. Coupled 4-Stage SDG-02 Rescue Core (features/pipeline/)"]
+        direction LR
+        GEN["Stage 1: Comparative Genomics (k-mer + Banded NW + 6-Frame ORF)"]
+        CRI["Stage 2: Multiplex CRISPR Safety (NGG PAM + Pigeonhole Off-Target Scan)"]
+        HAB["Stage 3: Ecological Digital Twin (HSI Grid +2.5 C + Carbon + K)"]
+        POP["Stage 4: Population Optimizer (12 Founders, 4 Paired Arms vs Random)"]
+        GEN -- "deleterious_load, donor alleles" --> CRI
+        CRI -- "rescue_efficiency, offtarget_penalty" --> HAB
+        HAB -- "k_baseline, k_warmed, thermal_stress" --> POP
+    end
+
+    subgraph L4["4. Specialized Conservation and Inspector Engines"]
+        direction LR
+        CH["Critical Habitat Detector (Tarjan O(V+E) Articulation Points)"]
+        COR["Wildlife Corridor Planner (Multi-Source Dijkstra + Kruskal MST)"]
+        INSP["FASTA Inspector and Copilot (IUPAC Stats + Offline/Gemini + PDF)"]
+    end
+
+    subgraph L5["5. Offline Datasets, Verification and Optional External APIs"]
+        direction LR
+        SYN["Synthetic Planted-Truth Fixtures (data/)"]
+        REAL["Real Ensembl TRPV3 + GBIF/ERA5/DEM Bundle (real_data/)"]
+        TST["Pytest Suite, Benchmarks and EVAL_REPORT.md"]
+        EXT["Optional Gemini API and Europe PMC (Zero Raw DNA Sent)"]
+    end
+
+    UI_INSP --> SRV
+    UI_WB --> SRV
+    UI_CH --> PRV
+    CLI --> L3
+    CLI --> L4
+
+    SRV --> GEN
+    SRV --> INSP
+    SRV --> ENV
+    PRV --> CH
+    ENV --> RUNS
+
+    HAB -. "HSI grid & threshold" .-> CH
+    HAB -. "Warmed suitability & elevation" .-> COR
+
+    L3 --> SYN
+    L3 --> REAL
+    L4 --> REAL
+    L3 --> TST
+    L4 --> TST
+    INSP -. "Opt-in only" .-> EXT
 ```
 
 ### Repository layout
@@ -187,8 +252,9 @@ flowchart TD
 | `features/corridor/` | Multi-source Dijkstra least-cost corridors and Kruskal MST ([details](docs/corridor/EXPLAIN.md)) |
 | `features/critical_habitat/` | Linear-time Tarjan articulation-point detector & interactive preview ([details](docs/critical_habitat/EXPLAIN.md)) |
 | `features/inspector/` | FASTA IUPAC inspector, copilot, Europe PMC evidence, species adapter, print/PDF export ([details](docs/inspector/EXPLAIN.md)) |
+| `real_data/` | Real Ensembl (`PanTig1.0`, `PanLeo1.0`, `F.catus_Fca126_mat1.0` `TRPV3`), GBIF *Panthera tigris*, Open-Meteo DEM/ERA5 climate datasets, `inputdata.md`, `outputdata.md`, and `run_real_tests.py` |
 | `web/` & `web/shared/` | Shell navigation, light/dark CSS tokens, reusable form/table helpers, SVG chart renderer |
-| `data/`, `scripts/`, `tests/`, `docs/` | Planted offline fixtures, benchmarks, test suites, and design docs |
+| `data/`, `scripts/`, `tests/`, `docs/` | Planted offline fixtures, benchmarks, test suites (`tests/test_real_data.py` included), and design docs |
 
 ### Engineering rationale
 - **Offline-first local Python server:** Guarantees cold-start reproducibility during live stage demos without venue Wi-Fi or cloud dependencies.
@@ -204,10 +270,13 @@ Run tests from a second terminal using the same Python interpreter. **If a serve
 
 ```bash
 python -m pytest -q
-python -m pytest -q tests/critical_habitat tests/corridor tests/test_inspector.py
+python -m pytest -q tests/critical_habitat tests/corridor tests/test_inspector.py tests/test_real_data.py
+python real_data/run_real_tests.py
 python -m tests.critical_habitat.benchmark
 python scripts/benchmark.py
 ```
+
+See [`real_data/inputdata.md`](real_data/inputdata.md) and [`real_data/outputdata.md`](real_data/outputdata.md) for the real Ensembl (`TRPV3` Tiger/Lion/Cat) and Central India *Panthera tigris* GBIF/ERA5/DEM validation inputs and measured results.
 
 | Test coverage area | Verified behaviors |
 | --- | --- |
@@ -255,6 +324,7 @@ See [`EVAL_REPORT.md`](EVAL_REPORT.md) and [`docs/DECISIONS.md`](docs/DECISIONS.
 ## Additional documentation
 
 - [`EVAL_REPORT.md`](EVAL_REPORT.md) — One-page quantitative evaluation, baselines, and gap audit
+- [`real_data/inputdata.md`](real_data/inputdata.md) · [`real_data/outputdata.md`](real_data/outputdata.md) — Real Ensembl & Central India GBIF/ERA5/DEM dataset provenance and measured outputs
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — Architecture & modeling trade-offs
 - [`docs/ARCHITECTURE_V2.md`](docs/ARCHITECTURE_V2.md) — Coupled SDG-02 system blueprint
 - [`docs/dreamon/harness/CONTRACT.md`](docs/dreamon/harness/CONTRACT.md) — Module request/result envelope contract

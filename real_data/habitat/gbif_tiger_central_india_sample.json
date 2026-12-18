@@ -1,0 +1,357 @@
+{
+  "source": "GBIF API v1 occurrence search (Panthera tigris, 20.0-23.5N, 77.0-81.5E)",
+  "total_count_in_bbox": 2117,
+  "records_saved": 300,
+  "occurrences": [
+    {
+      "lat": 22.41689,
+      "lon": 78.161214,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6130062293
+    },
+    {
+      "lat": 23.489009,
+      "lon": 81.01441,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6130097645
+    },
+    {
+      "lat": 23.203479,
+      "lon": 77.209529,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6130770962
+    },
+    {
+      "lat": 23.491274,
+      "lon": 81.122702,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6131583034
+    },
+    {
+      "lat": 21.624786,
+      "lon": 79.318249,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6479621377
+    },
+    {
+      "lat": 20.311902,
+      "lon": 79.371152,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6943357437
+    },
+    {
+      "lat": 20.205909,
+      "lon": 79.298834,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6943382699
+    },
+    {
+      "lat": 20.366439,
+      "lon": 79.252263,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6943559926
+    },
+    {
+      "lat": 22.26735,
+      "lon": 80.564147,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6952260822
+    },
+    {
+      "lat": 22.32378,
+      "lon": 80.752888,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6953380070
+    },
+    {
+      "lat": 21.648333,
+      "lon": 79.226634,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6147563185
+    },
+    {
+      "lat": 23.420285,
+      "lon": 81.003421,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6163351843
+    },
+    {
+      "lat": 21.840673,
+      "lon": 79.281926,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6178438633
+    },
+    {
+      "lat": 21.964773,
+      "lon": 79.276131,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6178737533
+    },
+    {
+      "lat": 21.841042,
+      "lon": 79.233416,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6179390713
+    },
+    {
+      "lat": 21.940265,
+      "lon": 79.260075,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6184812165
+    },
+    {
+      "lat": 22.039238,
+      "lon": 80.682038,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6184908557
+    },
+    {
+      "lat": 22.216047,
+      "lon": 80.552948,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185060179
+    },
+    {
+      "lat": 22.093407,
+      "lon": 80.640313,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185275178
+    },
+    {
+      "lat": 21.976736,
+      "lon": 79.346311,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185596429
+    },
+    {
+      "lat": 21.601626,
+      "lon": 79.243979,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185848342
+    },
+    {
+      "lat": 21.998135,
+      "lon": 79.36669,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185919680
+    },
+    {
+      "lat": 22.394193,
+      "lon": 80.594697,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185935902
+    },
+    {
+      "lat": 21.695494,
+      "lon": 79.227929,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6195637400
+    },
+    {
+      "lat": 23.412977,
+      "lon": 79.399048,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6178942178
+    },
+    {
+      "lat": 21.731428,
+      "lon": 79.2649,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6184954098
+    },
+    {
+      "lat": 21.670211,
+      "lon": 79.209032,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185010015
+    },
+    {
+      "lat": 20.254182,
+      "lon": 79.210345,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6185403749
+    },
+    {
+      "lat": 21.775252,
+      "lon": 79.314139,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6185430671
+    },
+    {
+      "lat": 20.30466,
+      "lon": 79.371874,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6185714027
+    },
+    {
+      "lat": 22.246769,
+      "lon": 80.491858,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6234536793
+    },
+    {
+      "lat": 23.473051,
+      "lon": 81.012882,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6320850562
+    },
+    {
+      "lat": 20.213349,
+      "lon": 79.388371,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6398996867
+    },
+    {
+      "lat": 21.690888,
+      "lon": 79.306559,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6452625862
+    },
+    {
+      "lat": 22.06543,
+      "lon": 79.070737,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6954057321
+    },
+    {
+      "lat": 22.216178,
+      "lon": 80.44985,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6252245852
+    },
+    {
+      "lat": 22.382814,
+      "lon": 80.731898,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6252299794
+    },
+    {
+      "lat": 22.198489,
+      "lon": 80.653632,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6320086860
+    },
+    {
+      "lat": 21.741388,
+      "lon": 79.261659,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6320091350
+    },
+    {
+      "lat": 22.107185,
+      "lon": 80.641865,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6334330000
+    },
+    {
+      "lat": 22.03565,
+      "lon": 80.662842,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6335007916
+    },
+    {
+      "lat": 22.317216,
+      "lon": 80.769961,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6399952471
+    },
+    {
+      "lat": 22.187294,
+      "lon": 80.705125,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6320238734
+    },
+    {
+      "lat": 20.392589,
+      "lon": 79.689768,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6333887699
+    },
+    {
+      "lat": 22.397246,
+      "lon": 80.625181,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6333912910
+    },
+    {
+      "lat": 22.255157,
+      "lon": 77.831067,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6353068338
+    },
+    {
+      "lat": 22.283837,
+      "lon": 77.951968,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6398816788
+    },
+    {
+      "lat": 20.397481,
+      "lon": 79.319904,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6399868580
+    },
+    {
+      "lat": 22.372966,
+      "lon": 77.867662,
+      "state": "Madhya Pradesh",
+      "year": 2026,
+      "key": 6400136902
+    },
+    {
+      "lat": 20.378012,
+      "lon": 79.25828,
+      "state": "Maharashtra",
+      "year": 2026,
+      "key": 6400302261
+    }
+  ]
+}
