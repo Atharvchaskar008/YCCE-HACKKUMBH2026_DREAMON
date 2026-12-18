@@ -51,12 +51,12 @@ Under `+2.5 °C` warming, `features/habitat/` measures how habitat suitability s
 
 ## 5. Verified Test & Benchmark Outcomes
 
-Executed `python -m unittest discover -s tests/corridor -v` — **4/4 tests passed (`0.054s`)**:
-1. **`test_coupled_habitat_run_and_determinism`**: Byte-identical outputs for identical seeds (`20260101`), valid `CO-S*` citations on every metric, and `shared.envelope.wrap()` v2 gate validation pass.
+Executed `python -m unittest discover -s tests/corridor -v` — **12/12 tests passed (`0.163s`)**:
+1. **`test_coupled_habitat_run_and_determinism`**: Byte-identical outputs for identical seeds (`20260101`), valid `CO-S*` citations on every metric, Dijkstra cost ≤ straight-line cost, and `shared.envelope.wrap()` v2 gate validation pass.
    - Measured default `sky_island` (`+2.5 °C`, `24x32`): **4 viable patches**, **3 MST corridors** (`14` cells, `56.0 km2`), connectivity **`0.9112 -> 0.9779`**, effective $K$ **`55 -> 62`** (`+7` individuals), `6.7%` resistance savings on surveyed straight-line pairs (with 1 straight-line link blocked as `"unknown"`), runtime **`18.38 ms`**.
 2. **`test_planted_valley_beats_ridge_and_avoids_unknowns`**: On `planted_corridor_scenario.json`, Dijkstra routed around the `1200–1400 m` ridge and `null` barrier through the `row 4` valley (`cost = 239.0313` vs. straight-line `679.2969`), raising connectivity `0.5 -> 1.0` and $K$ `2 -> 7`.
-3. **`test_all_unknown_barrier_blocks_cleanly`**: Full column of `None` cells blocks all corridors cleanly (`corridor_cells = 0`, gate `corridor-connectivity-gain` stays `open`).
-4. **`test_negative_inputs_raise_value_error`**: Bad dimensions, out-of-range parameters, malformed JSON, and all-unknown grids raise `ValueError`.
+3. **`test_three_patch_kruskal_mst_drops_redundant_cycle`**: Deterministic 3-patch triangle proves Kruskal MST selects exactly $P-1 = 2$ links and skips the redundant 3rd cycle edge.
+4. **Mode, buffer, boundary & scale checks (`9` more tests)**: Covers `habitat_coupled` mode, `allow_diagonal=True` (8-way), `corridor_buffer=1` (skipping adjacent `None` cells), `1`-patch `"partial"` gate, `all-unknown` barrier (`state="open"`), string `"unknown"` handling, max-scale `40×50` (`2,000`-cell) latency `< 1000 ms`, and `9` invalid-input `ValueError` cases.
 
 ---
 
