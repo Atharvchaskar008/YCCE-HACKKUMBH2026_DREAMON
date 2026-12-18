@@ -10,11 +10,12 @@ Honesty rules enforced here:
   * cells with no survey data stay `None` and are reported as UNKNOWN, never as
     a loss and never as zero;
   * every suitability weight is declared as an ASSUMPTION, not a source;
-  * the link to population is expressed as a carrying-capacity suggestion the
-    user must carry over by hand, not an automatic claim.
+  * the pipeline takes food- and space-limited K from the habitat handoff.
 """
 import math
 import random
+
+from features.trophic.feature import compare
 
 MAX_SIDE = 60
 
@@ -49,6 +50,9 @@ def _parse(payload):
         "unsurveyed_pct": _num(payload, "unsurveyed_pct", 8.0, 0.0, 60.0),
         "suitable_threshold": _num(payload, "suitable_threshold", 0.5, 0.01, 0.99),
         "density_per_km2": _num(payload, "density_per_km2", 0.05, 0.0001, 100.0),
+        "transfer_efficiency": _num(payload, "transfer_efficiency", 0.10, 0, 1),
+        "predator_share": _num(payload, "predator_share", 0.003, 0, 1),
+        "predator_need_t_year": _num(payload, "predator_need_t_year", 1, 1e-6, 1e6),
         "carbon_t_per_km2": _num(payload, "carbon_t_per_km2", 11000.0, 0.0, 1e6),
         "min_viable_patch_km2": _num(payload, "min_viable_patch_km2", 40.0, 0.0, 1e6),
         "seed": int(payload.get("seed", 20260101)),
@@ -92,7 +96,7 @@ def _temp(cell, cfg, warming):
 
 def _suitability(cell, cfg, warming, precip_scale):
     """0..1 suitability, or None when the cell was never surveyed."""
-    if not cell["surveyed"]:
+    if not cell["surveyed"] or cell["precip"] in (None, "unknown") or cell["elev"] in (None, "unknown"):
         return None
     t = _temp(cell, cfg, warming)
     # Gaussian thermal response around the optimum
@@ -153,12 +157,11 @@ def _edge_cells(grid, rows, cols, thresh):
     return n
 
 
-def run(payload: dict) -> dict:
+def scenario(payload):
     cfg = _parse(payload)
     terrain = _terrain(cfg)
     rows, cols = cfg["rows"], cfg["cols"]
     cell_area = cfg["cell_km"] ** 2
-    thresh = cfg["suitable_threshold"]
 
     before, after = [], []
     for r in range(rows):
@@ -167,6 +170,23 @@ def run(payload: dict) -> dict:
                                    1.0 + cfg["precip_change_pct"] / 100.0)
                       for c in range(cols)])
 
+    def cells(grid, warming, rain_scale):
+        for row, scores in zip(terrain, grid):
+            for cell, hsi in zip(row, scores):
+                if hsi is not None:
+                    yield _temp(cell, cfg, warming), cell["precip"] * rain_scale, hsi, cell_area
+
+    food = compare(cells(before, 0, 1),
+                   cells(after, cfg["warming_c"], 1 + cfg["precip_change_pct"] / 100), cfg)
+    food["assumptions"].append(f"Synthetic {rows}x{cols} terrain, seed {cfg['seed']}.")
+    return cfg, before, after, food
+
+
+def run(payload: dict) -> dict:
+    cfg, before, after, food = scenario(payload)
+    rows, cols = cfg["rows"], cfg["cols"]
+    cell_area = cfg["cell_km"] ** 2
+    thresh = cfg["suitable_threshold"]
     total_cells = rows * cols
     unknown_cells = sum(1 for r in range(rows) for c in range(cols) if before[r][c] is None)
     known_cells = total_cells - unknown_cells
@@ -223,7 +243,7 @@ def run(payload: dict) -> dict:
 
     fb, fa = frag(pb, eb, b), frag(pa, ea, a)
 
-    # ---- trophic support and carbon storage, weighted by HSI not just area
+    # ---- carbon storage, weighted by HSI
     def ecology(grid, tally_):
         tot_hsi = sum(grid[r][c] for r in range(rows) for c in range(cols)
                       if grid[r][c] is not None and grid[r][c] >= thresh)
@@ -233,13 +253,14 @@ def run(payload: dict) -> dict:
 
     eb2, ea2 = ecology(before, b), ecology(after, a)
 
-    # ---- effective carrying capacity: only VIABLE, connected habitat counts
-    def capacity(tally_, f):
-        eff = tally_["suitable_km2"] * (f["connectivity"] if f["connectivity"] != "unknown" else 1.0)
-        return int(round(eff * cfg["density_per_km2"]))
+    def capacity(tally_, f, food_k):
+        if not tally_["suitable_cells"]:
+            return 0
+        space_k = tally_["suitable_km2"] * cfg["density_per_km2"]
+        return round(min(space_k, food_k) * f["connectivity"])
 
-    k_before = capacity(b, fb)
-    k_after = capacity(a, fa)
+    k_before = capacity(b, fb, food["handoff"]["food_k_baseline"])
+    k_after = capacity(a, fa, food["handoff"]["food_k_warmed"])
     thermal_stress = round(max(0.0, min(1.0, (b["mean"] - a["mean"]) / max(1e-9, b["mean"]))), 4)
     d_km2 = round(a["suitable_km2"] - b["suitable_km2"], 2)
     pct = (d_km2 / b["suitable_km2"] * 100.0) if b["suitable_km2"] else None
@@ -252,9 +273,8 @@ def run(payload: dict) -> dict:
                     f"habitat ({abs(pct):.1f}% of baseline): {lost} cells lost, {gained} gained, "
                     f"{unknown_cells} cells unknown and excluded from both counts.")
     else:
-        headline = (f"A +{cfg['warming_c']:g} C stress INCREASED scored suitable habitat by "
-                    f"{d_km2:g} km2 ({pct:+.1f}%) - cooler high-elevation cells moved toward the "
-                    f"thermal optimum. This is a model artefact to interrogate, not good news.")
+        headline = (f"A +{cfg['warming_c']:g} C stress changed suitable habitat by "
+                    f"{d_km2:+g} km2. {lost} cells lost and {gained} gained.")
 
     cites = [
         {"id": "HA-S1", "kind": "assumption", "label": "Terrain is GENERATED, not surveyed",
@@ -289,14 +309,12 @@ def run(payload: dict) -> dict:
          "detail": "Computed only where both the baseline and the stressed state are known."},
         {"id": "HA-S9", "kind": "assumption", "label": "Density conversion",
          "value": f"{cfg['density_per_km2']:g} individuals per suitable km2",
-         "detail": "A user-supplied planning figure. This is how habitat area is turned into a "
-                   "suggested carrying capacity K for the population module."},
+         "detail": "Area times density sets a ceiling on food-limited K."},
         {"id": "HA-S11", "kind": "computation", "label": "Fragmentation and connectivity",
          "value": f"4-neighbour connected components; baseline {fb['patches']} patches, "
                   f"warmed {fa['patches']}",
          "detail": "Connectivity is the share of suitable habitat inside the largest patch. "
-                   "Effective K multiplies suitable area by connectivity, so habitat split into "
-                   "unreachable fragments does not count as usable capacity."},
+                   "Effective K scales the smaller of food and space capacities by this share."},
         {"id": "HA-S12", "kind": "assumption", "label": "Ecosystem carbon",
          "value": f"{cfg['carbon_t_per_km2']:g} t C per km2 at HSI 1.0, scaled linearly by HSI",
          "detail": "A declared planning figure for a vegetated tropical/subtropical landscape. "
@@ -336,11 +354,12 @@ def run(payload: dict) -> dict:
          "value": a["mean"], "unit": "0-1", "kind": "index", "cites": ["HA-S4", "HA-S6"]},
         {"id": "HA-M8", "label": "Effective K - baseline", "value": k_before,
          "unit": "individuals", "kind": "count",
-         "note": "suitable area x connectivity x density", "cites": ["HA-S9", "HA-S11"]},
+         "note": "min(food K, area x density) x connectivity",
+         "cites": ["HA-S9", "HA-S11", "TR-S1", "TR-S2", "TR-S3", "TR-S4"]},
         {"id": "HA-M9", "label": f"Effective K - +{cfg['warming_c']:g} C", "value": k_after,
          "unit": "individuals", "kind": "count",
          "note": f"{k_after - k_before:+d} vs baseline; carried into the population module",
-         "cites": ["HA-S9", "HA-S11"]},
+         "cites": ["HA-S9", "HA-S11", "TR-S1", "TR-S2", "TR-S3", "TR-S4"]},
         {"id": "HA-M10", "label": "Habitat patches - baseline", "value": fb["patches"],
          "unit": "patches", "kind": "count",
          "note": f"{fb['viable_patches']} above {cfg['min_viable_patch_km2']:g} km2",
@@ -441,11 +460,11 @@ def run(payload: dict) -> dict:
 
     return {
         "title": f"Habitat scenario - baseline vs +{cfg['warming_c']:g} C",
-        "headline": headline,
-        "metrics": metrics,
-        "tables": tables,
+        "headline": headline + " " + food["headline"],
+        "metrics": metrics + food["metrics"],
+        "tables": tables + food["tables"],
         "charts": charts,
-        "citations": cites,
+        "citations": cites + food["citations"],
         "assumptions": [
             "TERRAIN IS SYNTHETIC. Elevation and precipitation are produced by a seeded "
             "generator so the tool can be demonstrated without a data download. No real "
@@ -455,7 +474,8 @@ def run(payload: dict) -> dict:
             "Unsurveyed cells are chosen at random by seed, not by any real survey gap.",
             "Cells are independent for scoring; dispersal is not simulated, so connectivity is "
             "measured on the grid rather than modelled as movement.",
-            "Carrying capacity is suggested by multiplying area by a user-supplied density.",
+            "Effective K applies largest-patch share to the lower of food and space limits.",
+            *food["assumptions"],
         ],
         "limitations": [
             "This is a prototype for conservation staff. It cannot tell you whether any real "
@@ -465,8 +485,8 @@ def run(payload: dict) -> dict:
             "Area gains under warming are a property of the thermal curve, not evidence that "
             "warming helps; interrogate the optimum and tolerance before quoting them.",
             "No ecological claim is made about any named species.",
-            "Habitat constrains the population module only through the suggested K, which a "
-            "human must transfer deliberately. No automatic coupling is implied.",
+            "The coupled pipeline bounds effective K to 4–400 for population simulation.",
+            *food["limitations"],
         ],
         "gates": [{
             "id": "climate-shock-coupling",
@@ -482,6 +502,7 @@ def run(payload: dict) -> dict:
                          f"{thermal_stress}; {unknown_cells} unknown cells excluded throughout"),
         }],
         "handoff": {
+            **food["handoff"],
             "k_baseline": k_before,
             "k_warmed": k_after,
             "thermal_stress": thermal_stress,
