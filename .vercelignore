@@ -1,0 +1,18 @@
+# Never upload secrets.
+.env
+.env.*
+!.env.example
+
+# Local-only state and caches.
+.runs/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+
+# Not needed by the hosted dashboard.
+tests/
+evals/
+scripts/
+benchmark_results.json

@@ -3,56 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DREAMON - conservation decision-support prototype</title>
+<title>DREAMON - where could wildlife still live?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%230a646d'/%3E%3Crect x='2' y='2' width='5' height='5' fill='%23cce3fd'/%3E%3Crect x='9' y='9' width='5' height='5' fill='%236aabf1'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%23ffffff' opacity='.35'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Spectral:ital,wght@0,400;0,600;1,400&display=swap">
 <link rel="stylesheet" href="/web/styles.css">
+<link rel="stylesheet" href="/web/dashboard.css">
 </head>
 <body>
-<div class="app">
-  <nav class="nav">
-    <div class="brand">DREAMON<small>SDG-02 prototype - YCCE HackKumbh 2026</small></div>
-    <div>
-      <h3>Assessment View</h3>
-      <button class="nav-item" id="nav-inspector" type="button" aria-current="true">
-        Inspector &amp; Copilot
-        <span class="sub">DNA upload, simulation, AI copilot &amp; export</span>
-      </button>
+<a class="skip" href="#main">Skip to the dashboard</a>
+
+<div class="shell">
+  <header class="topbar">
+    <button class="rail-toggle" id="rail-toggle" type="button"
+            aria-expanded="false" aria-controls="rail">Views</button>
+    <span class="topbar-brand">DREAMON</span>
+    <button class="ghost" id="theme-toggle" type="button">Dark</button>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="Views and saved runs">
+    <div class="brandblock">
+      <span class="brandmark">DREAMON</span>
+      <span class="brandsub">Conservation decision support. Everything on this screen is
+        computed on your own machine from the inputs shown.</span>
     </div>
-    <div>
-      <h3>Modules</h3>
-      <div id="nav-features"></div>
+
+    <button class="ghost railtheme" id="theme-toggle-rail" type="button">Dark</button>
+
+    <div class="railgroup">
+      <h2 id="g-maps">Maps and tools</h2>
+      <div id="nav-maps" role="group" aria-labelledby="g-maps"></div>
     </div>
-    <div>
-      <h3>Saved runs</h3>
-      <div id="nav-runs"><p class="tiny muted">No runs yet.</p></div>
+
+    <div class="railgroup">
+      <h2 id="g-sci">Science modules</h2>
+      <div id="nav-sci" role="group" aria-labelledby="g-sci"></div>
     </div>
-    <div style="margin-top:auto">
-      <button class="nav-item" id="theme-toggle" type="button">Toggle light / dark</button>
+
+    <div class="railgroup">
+      <h2 id="g-insp">Audit</h2>
+      <div id="nav-insp" role="group" aria-labelledby="g-insp"></div>
+    </div>
+
+    <div class="railgroup">
+      <h2 id="g-mcp">Agency integration</h2>
+      <div id="nav-mcp" role="group" aria-labelledby="g-mcp"></div>
+    </div>
+
+    <div class="railgroup railruns">
+      <h2 id="g-runs">History</h2>
+      <div id="nav-runs" role="group" aria-labelledby="g-runs">
+        <p class="tiny muted">No runs yet. Every run you make is saved here, unchanged.</p>
+      </div>
     </div>
   </nav>
 
-  <div class="main" id="main-layout">
-    <section class="work" id="work">
-      <div id="inspector-host"></div>
-      <div id="workbench-wrap" style="display:none">
-        <div class="banner" id="scope-banner">
-          <b>Computational conservation decision-support workbench.</b> Every figure is
-          computed locally and deterministically from the inputs shown - seeded, reproducible,
-          no network call and no API key. Alignment, off-target scoring and simulation are
-          real computation; the optional narration layer never produces a number. Open any
-          result's <b>Gates</b> and <b>Evidence</b> panels to audit how each figure was derived.
-        </div>
-        <div id="panel-host"></div>
-        <div id="result-host"></div>
-      </div>
-    </section>
-
-    <aside class="drawer" id="drawer-panel">
-      <h3 style="font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--text-secondary);margin:0 0 8px">Evidence</h3>
-      <div id="drawer-body"><p class="tiny muted">Run a module to populate evidence.</p></div>
-    </aside>
-  </div>
+  <main id="main" tabindex="-1">
+    <div id="view" aria-live="polite"></div>
+  </main>
 </div>
-<div id="print-report" class="print-only"></div>
+
 <script type="module" src="/web/app.js"></script>
 </body>
 </html>

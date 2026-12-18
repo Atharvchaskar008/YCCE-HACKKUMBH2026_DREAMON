@@ -205,7 +205,7 @@ function drawBar(host, chart) {
 
 /* ------------------------------------------------------------------- grid */
 // Sequential single hue (blue, light -> dark). Never a rainbow.
-const SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1b64be", "#0e3d7e"];
+export const SEQ = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1b64be", "#0e3d7e"];
 
 function drawGrid(host, chart) {
   const s = chart.series[0];
@@ -218,8 +218,12 @@ function drawGrid(host, chart) {
   const hatch = hatchPattern(svg, `hatch-${chart.id}`);
 
   const nums = s.cells.map((c) => c[2]).filter((v) => typeof v === "number");
-  const lo = nums.length ? Math.min(...nums) : 0;
-  const hi = nums.length ? Math.max(...nums) : 1;
+  // A fixed domain lets two maps of the same quantity share one legend, so a
+  // before/after pair is read on the same scale. Without it each map rescales
+  // to its own range and the comparison lies.
+  const dom = Array.isArray(s.domain) && s.domain.length === 2 ? s.domain : null;
+  const lo = dom ? dom[0] : (nums.length ? Math.min(...nums) : 0);
+  const hi = dom ? dom[1] : (nums.length ? Math.max(...nums) : 1);
   const bucket = (v) => SEQ[Math.max(0, Math.min(SEQ.length - 1,
     Math.floor(((v - lo) / ((hi - lo) || 1)) * SEQ.length)))];
 
@@ -240,11 +244,13 @@ function drawGrid(host, chart) {
         known ? fmt(v) : "unknown - not surveyed"}</b></div>`));
     cell.addEventListener("mouseleave", hideTip);
   }
-  el("text", { class: "ax-text", x: M.l, y: H - 16 }, svg)
-    .textContent = `${s.value_label || "value"} ${fmt(lo)} (light) to ${fmt(hi)} (dark)`;
-  if (unknownCount) {
-    el("text", { class: "ax-text", x: M.l, y: H - 4 }, svg)
-      .textContent = `hatched = unknown / not surveyed (${unknownCount} cells) - not a loss`;
+  if (!chart.hide_scale_note) {
+    el("text", { class: "ax-text", x: M.l, y: H - 16 }, svg)
+      .textContent = `${s.value_label || "value"} ${fmt(lo)} (light) to ${fmt(hi)} (dark)`;
+    if (unknownCount) {
+      el("text", { class: "ax-text", x: M.l, y: H - 4 }, svg)
+        .textContent = `hatched = unknown / not surveyed (${unknownCount} cells) - not a loss`;
+    }
   }
   host.appendChild(svg);
 }

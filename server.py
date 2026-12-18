@@ -13,6 +13,7 @@ import re
 import sys
 import importlib
 import mimetypes
+import tempfile
 import traceback
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -22,16 +23,29 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from shared.envelope import (  # noqa: E402
-    DEFAULT_SEED, SCHEMA_REQUEST, Timer, error, wrap, digest,
+    DEFAULT_SEED, SCHEMA_REQUEST, SCHEMA_RESULT, Timer, error, wrap, digest,
 )
 from features.inspector.species_adapter import load_species_catalogue  # noqa: E402
 from features.inspector.feature import inspect_and_simulate  # noqa: E402
 from features.inspector.copilot import ask_copilot, SUGGESTED_QUESTIONS  # noqa: E402
 from features.inspector.evidence import search_europe_pmc  # noqa: E402
+from shared.narrate import narrate, lab_guide, LAB_GUIDE  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
-RUNS_DIR = ROOT / ".runs"
+# Where saved runs are written. A serverless host mounts the deployment read
+# only and gives you /tmp, so the directory is configurable and the store below
+# degrades to memory rather than refusing to start.
+def _default_runs_dir() -> Path:
+    override = (os.environ.get("DREAMON_RUNS_DIR") or "").strip()
+    if override:
+        return Path(override)
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return Path(tempfile.gettempdir()) / "dreamon-runs"
+    return ROOT / ".runs"
+
+
+RUNS_DIR = _default_runs_dir()
 MAX_BODY = 8 * 1024 * 1024  # 8 MiB; FASTA uploads are small by policy
 
 FEATURES = {
@@ -52,16 +66,65 @@ FEATURES = {
         "blurb": "12 founders, 50-100 generations, four paired arms.",
     },
     "habitat": {
-        "label": "Ecological digital twin",
-        "blurb": "HSI grids, fragmentation, trophic carbon, K under +2.5 C.",
+        "label": "Habitat map",
+        "blurb": "Where could wildlife still live, now and under a warmer, drier climate?",
+    },
+    "weaklinks": {
+        "label": "Find weak links",
+        "blurb": "The single places holding the habitat network together.",
+    },
+    "corridors": {
+        "label": "Reconnect habitats",
+        "blurb": "The cheapest compatible ground to restore so separated patches join up.",
     },
 }
-DEFAULT_FEATURE = "pipeline"
+DEFAULT_FEATURE = "habitat"
 
 # Static files we are willing to serve, by prefix.
-STATIC_PREFIXES = ("web/", "features/", "data/")
+STATIC_PREFIXES = ("web/", "features/", "data/", "real_data/")
 STATIC_SUFFIXES = (".html", ".js", ".css", ".json", ".svg", ".map", ".fasta", ".csv", ".txt")
 
+
+
+# Real, publicly sourced datasets offered as one-click presets in the dashboard.
+# Each entry names its provenance so the interface can state, on screen, exactly
+# what a run was fed - the modules themselves never assume real or synthetic.
+PRESETS = {
+    "genomics": [
+        {"id": "tiger-vs-lion",
+         "label": "Amur tiger vs African lion (real, Ensembl TRPV3)",
+         "note": "Close relatives. Ensembl ENSPTIG00000019488 vs ENSPLOG00000009747; "
+                 "both coding sequences verified 100% against Ensembl's published protein.",
+         "fields": {"surrogate_fasta": "real_data/genomics/panthera_tigris_TRPV3_cds.fasta",
+                    "target_fasta": "real_data/genomics/panthera_leo_TRPV3_cds.fasta"}},
+        {"id": "tiger-vs-cat",
+         "label": "Amur tiger vs domestic cat (real, Ensembl TRPV3)",
+         "note": "More distant relatives, so expect lower identity than the lion pair. "
+                 "ENSPTIG00000019488 vs ENSFCTG00005025000.",
+         "fields": {"surrogate_fasta": "real_data/genomics/panthera_tigris_TRPV3_cds.fasta",
+                    "target_fasta": "real_data/genomics/felis_catus_TRPV3_cds.fasta"}},
+        {"id": "planted-truth",
+         "label": "Synthetic pair with planted truth (accuracy test)",
+         "note": "SYNTHETIC. 12 protein-changing and 36 silent differences were planted here "
+                 "on purpose, so recovery can be scored against a known answer.",
+         "fields": {}},
+    ],
+    "crispr": [
+        {"id": "cat-locus",
+         "label": "Domestic cat TRPV3 locus, 34,454 bp (real, Ensembl)",
+         "note": "Real genomic span chrE1:13553687-13588140 of F.catus_Fca126_mat1.0.",
+         "fields": {"genome_fasta": "real_data/crispr/felis_catus_TRPV3_locus.fasta"}},
+        {"id": "lion-locus",
+         "label": "African lion TRPV3 locus, 30,419 bp (real, Ensembl)",
+         "note": "Real genomic span chrE2:34958092-34988510 of PanLeo1.0.",
+         "fields": {"genome_fasta": "real_data/crispr/panthera_leo_TRPV3_locus.fasta"}},
+        {"id": "planted-offtargets",
+         "label": "Synthetic genome with planted off-targets (accuracy test)",
+         "note": "SYNTHETIC. 11 off-target sites were planted across 2 decoy guides so the "
+                 "audit can be scored against a known answer.",
+         "fields": {}},
+    ],
+}
 
 def load_feature(fid):
     mod = importlib.import_module(f"features.{fid}.feature")
@@ -76,9 +139,18 @@ class RunStore:
     """Saved runs are immutable: once written, never mutated."""
 
     def __init__(self):
-        RUNS_DIR.mkdir(exist_ok=True)
         self._mem = {}
         self._order = []
+        # Persistence is a convenience, not a requirement. If the filesystem is
+        # read only - as it is on a serverless host - the store keeps runs in
+        # memory for the life of the process and says so, rather than taking
+        # the whole server down at import time.
+        self.persistent = True
+        try:
+            RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            self.persistent = False
+            return
         for f in sorted(RUNS_DIR.glob("*.json")):
             try:
                 r = json.loads(f.read_text(encoding="utf-8"))
@@ -93,9 +165,14 @@ class RunStore:
             return self._mem[rid]
         self._mem[rid] = result
         self._order.append(rid)
-        (RUNS_DIR / f"{rid}.json").write_text(
-            json.dumps(result, indent=2), encoding="utf-8"
-        )
+        if self.persistent:
+            try:
+                (RUNS_DIR / f"{rid}.json").write_text(
+                    json.dumps(result, indent=2), encoding="utf-8"
+                )
+            except OSError:
+                # Lost the disk mid-session; keep serving from memory.
+                self.persistent = False
         return result
 
     def get(self, rid):
@@ -257,6 +334,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fail(400, "invalid_input", str(e))
         if path == "/api/copilot/questions":
             return self._send(200, {"questions": SUGGESTED_QUESTIONS})
+        if path == "/api/presets":
+            return self._send(200, {"presets": PRESETS})
+        if path == "/mcp":
+            from mcp_server import (PROTOCOL_VERSION, SERVER_NAME, SERVER_VERSION,
+                                    _public_tools, list_resources)
+            return self._send(200, {
+                "server": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                "protocolVersion": PROTOCOL_VERSION,
+                "transport": "Streamable HTTP - POST JSON-RPC 2.0 to this same URL",
+                "note": ("This endpoint is the remote transport for the DREAMON MCP server. "
+                         "GET describes it; POST speaks the protocol. For a conservation "
+                         "department the stdio transport (python mcp_server.py) is the one to "
+                         "deploy, because it keeps sensitive data on the department's own "
+                         "machine and is not reachable from the internet."),
+                "tools": [{"name": t["name"], "title": t["title"]} for t in _public_tools()],
+                "resources": [r["uri"] for r in list_resources()["resources"]
+                              if not r["uri"].startswith("dreamon://runs/")],
+                "docs": "/docs/MCP_SERVER.md",
+            })
+        if path == "/api/labguide":
+            return self._send(200, {"labs": LAB_GUIDE})
         if path == "/api/features":
             return self._send(200, {"features": [
                 {"id": k, **v, "panel": f"/features/{k}/panel.js",
@@ -313,6 +411,37 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, ask_copilot(ctx, q, arts))
             except ValueError as e:
                 return self._fail(400, "invalid_input", str(e))
+        if path == "/mcp":
+            # The same handle() the stdio transport uses, so the two transports
+            # cannot answer differently. Imported lazily because mcp_server
+            # imports this module for the registry and run store.
+            from mcp_server import handle, _RpcError
+            rid = body.get("id")
+            try:
+                result = handle(body)
+            except _RpcError as e:
+                return self._send(200, {"jsonrpc": "2.0", "id": rid,
+                                        "error": {"code": e.code, "message": e.message}})
+            except Exception as e:
+                traceback.print_exc()
+                return self._send(200, {"jsonrpc": "2.0", "id": rid,
+                                        "error": {"code": -32603,
+                                                  "message": f"{type(e).__name__}: {e}"}})
+            if result is None or rid is None:
+                return self._send(202, {"ok": True})
+            return self._send(200, {"jsonrpc": "2.0", "id": rid, "result": result})
+        if path == "/api/explain":
+            rid = body.get("run_id")
+            run = STORE.get(rid) if rid else body.get("result")
+            if not isinstance(run, dict) or run.get("schema") != SCHEMA_RESULT:
+                return self._fail(404, "no_such_run",
+                                  "pass a saved run_id, or the result envelope itself")
+            offline = bool(body.get("offline"))
+            from shared.narrate import deterministic_briefing
+            out = deterministic_briefing(run) if offline else narrate(run)
+            out["run_id"] = run.get("run_id")
+            out["feature"] = run.get("feature")
+            return self._send(200, out)
         if path == "/api/ask":
             rid = body.get("run_id")
             run = STORE.get(rid)

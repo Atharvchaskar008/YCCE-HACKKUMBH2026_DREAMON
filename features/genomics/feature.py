@@ -20,6 +20,37 @@ DATA = Path(__file__).resolve().parent.parent.parent / "data" / "genomics"
 MAX_NT = 200_000
 
 
+_REAL_MARKERS = ("ENSPTIG", "ENSPLOG", "ENSFCTG", "ENSPTIT", "ENSPLOT", "ENSFCTT",
+                 "ensembl", "Ensembl", "ENSEMBL", "GRCh", "PanTig", "PanLeo", "Fca126")
+
+
+def _provenance_note(s_src, t_src, s_header, t_header):
+    """State truthfully where these two sequences came from.
+
+    A hardcoded 'this is synthetic' line is wrong when a real Ensembl ortholog
+    was supplied, and a hardcoded 'this is real' line would be worse. The note
+    is therefore derived from the actual source of each sequence.
+    """
+    both_cached = s_src.startswith("cached") and t_src.startswith("cached")
+    headers = f"{s_header} {t_header}"
+    looks_real = any(m in headers for m in _REAL_MARKERS)
+
+    if both_cached:
+        return ("Both sequences came from this repository's cached SYNTHETIC fixtures, which "
+                "carry planted ground truth. They exist to prove the engine recovers known "
+                "answers; they are not real species data. Supply real FASTA to analyse real "
+                "sequences - the code path is identical.")
+    if looks_real:
+        return ("These sequences were supplied as real annotated records (the FASTA headers "
+                "carry Ensembl identifiers). The alignment and codon classification below are "
+                "measurements on that real input; the ranking of which differences matter "
+                "remains a computational hypothesis for laboratory testing, not a finding.")
+    return ("These sequences were supplied by the user, so this run carries no planted ground "
+            "truth and accuracy cannot be scored against a known answer here. Correctness of "
+            "the engine is demonstrated separately by the planted-truth audit on the cached "
+            "fixtures.")
+
+
 def _load(payload, key, cached_name):
     """Uploaded text wins; otherwise fall back to the cached offline fixture."""
     raw = (payload.get(key) or "").strip()
@@ -338,8 +369,7 @@ def run(payload: dict) -> dict:
             "Nonsyn/syn count ratio is not a dN/dS test - it is not normalised by site counts.",
             "No protein structure, conservation depth, or population frequency is consulted, "
             "so functional impact is a hypothesis for laboratory testing only.",
-            "Cached fixtures are SYNTHETIC with planted truth, not NCBI downloads. They prove "
-            "the engine recovers known answers; they are not real species data.",
+            _provenance_note(s_src, t_src, sh, th),
         ],
         "gates": gates,
         "handoff": {

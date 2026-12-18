@@ -100,12 +100,23 @@ def post(base, path, body):
         return json.loads(e.read())
 
 
-def test_all_five_modules_are_registered(server):
+def test_all_modules_are_registered(server):
+    """The five original modules plus the two habitat tools, all built."""
     d = json.loads(urllib.request.urlopen(server + "/api/features").read())
     ids = {f["id"] for f in d["features"]}
-    assert ids == {"pipeline", "genomics", "crispr", "population", "habitat"}
+    assert ids == {"pipeline", "genomics", "crispr", "population", "habitat",
+                   "weaklinks", "corridors"}
     assert all(f["built"] for f in d["features"])
-    assert d["default_feature"] == "pipeline"
+    # the dashboard opens on the habitat map, which is the demo's first question
+    assert d["default_feature"] == "habitat"
+
+
+def test_both_habitat_tools_are_registered_and_labelled(server):
+    d = json.loads(urllib.request.urlopen(server + "/api/features").read())
+    by_id = {f["id"]: f for f in d["features"]}
+    assert by_id["weaklinks"]["label"] == "Find weak links"
+    assert by_id["corridors"]["label"] == "Reconnect habitats"
+    assert by_id["weaklinks"]["built"] and by_id["corridors"]["built"]
 
 
 def test_run_is_saved_immutably_and_reproduces(server):

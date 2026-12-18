@@ -17,6 +17,10 @@ export function citeLink(id) {
   return a;
 }
 
+/** Display-only unit prettifying. The stored run keeps its machine-written unit. */
+const UNIT_TEXT = { km2: "km\u00b2", "C": "\u00b0C", "0-1": "0-1" };
+const unitText = (u) => UNIT_TEXT[u] || u;
+
 export function metricRow(host, metrics) {
   const wrap = el("div", "metrics");
   for (const m of metrics) {
@@ -29,7 +33,7 @@ export function metricRow(host, metrics) {
     } else {
       v.textContent = String(m.value);
       if (m.unit) {
-        const u = el("span", "u", m.unit);
+        const u = el("span", "u", unitText(m.unit));
         v.appendChild(u);
       }
     }
