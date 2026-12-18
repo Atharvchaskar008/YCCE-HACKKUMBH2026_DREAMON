@@ -105,6 +105,11 @@ def test_science_tools_cover_every_registered_module():
     assert not missing, f"registered modules with no MCP tool: {sorted(missing)}"
 
 
+def test_crossing_tool_is_available():
+    result = mcp_server.call_tool("inspect_wildlife_crossings", {"demo": "continuous"})
+    assert result["structuredContent"]["feature"] == "critical_habitat"
+
+
 # -------------------------------------------- the science must not be forked
 
 def test_a_tool_call_returns_the_same_envelope_as_the_web_server():

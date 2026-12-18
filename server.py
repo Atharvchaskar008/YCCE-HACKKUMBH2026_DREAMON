@@ -73,6 +73,10 @@ FEATURES = {
         "label": "Find weak links",
         "blurb": "The single places holding the habitat network together.",
     },
+    "critical_habitat": {
+        "label": "Wildlife crossings",
+        "blurb": "Test highways, underpasses and overpasses on a habitat grid.",
+    },
     "corridors": {
         "label": "Reconnect habitats",
         "blurb": "The cheapest compatible ground to restore so separated patches join up.",
@@ -331,6 +335,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file("web/index.html")
         if path == "/api/species":
             return self._send(200, load_species_catalogue())
+        if path == "/api/benchmarks":
+            return self._send(200, json.loads((ROOT / "benchmark_results.json").read_text(encoding="utf-8")))
         if path == "/api/evidence":
             qs = parse_qs(parsed.query)
             q = (qs.get("query") or [""])[0]

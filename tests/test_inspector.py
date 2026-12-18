@@ -2,9 +2,7 @@
 Module 3 (Europe PMC Evidence), Species Catalogue Adapter, and HTTP endpoints.
 """
 import json
-import subprocess
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -135,27 +133,6 @@ def test_evidence_never_fabricates_when_offline(monkeypatch):
     assert res["articles"] == []
 
 
-@pytest.fixture(scope="module")
-def http_server():
-    proc = subprocess.Popen(
-        [sys.executable, "server.py"],
-        cwd=ROOT,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
-    base = "http://127.0.0.1:8765"
-    for _ in range(40):
-        try:
-            urllib.request.urlopen(base + "/api/features", timeout=1).read()
-            break
-        except Exception:
-            time.sleep(0.25)
-    else:
-        proc.terminate()
-        pytest.skip("server did not start")
-    yield base
-    proc.terminate()
-    proc.wait(timeout=10)
 
 
 def _post_json(base, path, payload):

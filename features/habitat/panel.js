@@ -1,11 +1,13 @@
 /** Habitat scenario panel. Contract: renderForm -> readInputs, renderResult. */
-import { numberField, note } from "../../web/shared/ui.js";
+import { numberField, selectField } from "../../web/shared/ui.js";
 import { drawChart } from "../../web/shared/charts.js";
 import { dataTable } from "../../web/shared/render.js";
 
-const F = {};
-
 export function renderForm(host) {
+  const F = {};
+  const source = selectField(host, "climate_source", "Climate source", [
+    ["synthetic", "Synthetic landscape"], ["worldclim", "Central India · WorldClim"],
+    ["era5", "Central India · ERA5 (2023)"]], "synthetic");
   F.rows = numberField(host, "rows", "Grid rows", 24, { min: 4, max: 60 });
   F.cols = numberField(host, "cols", "Grid cols", 32, { min: 4, max: 60 });
   F.cell_km = numberField(host, "cell_km", "Cell size", 2, { min: 0.1, step: 0.1, hint: "km per side" });
@@ -34,14 +36,22 @@ export function renderForm(host) {
   F.density_per_km2 = numberField(host, "density_per_km2", "Planning density", 0.05,
     { min: 0.0001, step: 0.01, hint: "individuals per suitable km2 (megafauna ~0.05)" });
 
-  note(host.parentElement,
-    "Terrain is GENERATED from the seed, not surveyed. Elevation and rainfall do not describe "
-    + "any real landscape. Unsurveyed cells render hatched and are excluded from every area "
-    + "total - they are unknown, not lost.");
+  F.transfer_efficiency = numberField(host, "transfer_efficiency", "Transfer efficiency", 0.1,
+    {min: 0, max: 1, step: 0.01});
+  F.carbon_t_per_km2 = numberField(host, "carbon_t_per_km2", "Carbon (t/km²)", 11000,
+    {min: 0, max: 1000000});
+  source.onchange = () => {
+    for (const key of ["rows", "cols", "cell_km", "base_temp_c", "base_precip_mm",
+                       "max_elev_m", "lapse_c_per_100m", "unsurveyed_pct"]) {
+      F[key].disabled = source.value !== "synthetic";
+      F[key].parentElement.style.display = F[key].disabled ? "none" : "";
+    }
+  };
 
   return function readInputs() {
-    const out = {};
+    const out = {climate_source: source.value};
     for (const [k, input] of Object.entries(F)) {
+      if (input.disabled) continue;
       const v = Number(input.value);
       if (!Number.isFinite(v)) throw new Error(`${k} must be a number`);
       out[k] = v;
