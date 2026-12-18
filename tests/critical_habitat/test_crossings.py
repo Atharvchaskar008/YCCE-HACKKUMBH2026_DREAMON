@@ -33,7 +33,7 @@ def test_highway_demo_and_reversal():
     assert metrics(linked) == [40, 2, 1, 40, 11.1111, 11.1111, 0]
     assert rows(linked, 9) == [[2, 1, 0]]
     assert not rows(linked, 8)
-    assert rows(linked, 7)[2] == [3, 5, "crossing"]
+    assert rows(linked, 7)[2] == [3, 5, "underpass"]
     assert linked["charts"][0] == before["charts"][0]
     assert linked["charts"][1]["series"][0]["cells"][22] == [2, 4, 0]
     exported = wrap("critical_habitat", 42, payload, linked, 0)
@@ -45,6 +45,16 @@ def test_highway_demo_and_reversal():
     assert metrics(run(payload))[:4] == [41, 3, 1, 41]
     payload["highway"].clear()
     assert run(payload)["tables"] == before["tables"]
+
+
+def test_structure_types_survive_export_with_identical_area_and_connectivity():
+    payload = {"grid": [[1] * 5], "highway": [[0, 1], [0, 3]], "crossings": [[0, 1], [0, 3]]}
+    result = run({**payload, "overpasses": [[0, 3]]})
+    assert rows(result, 7) == [[1, 2, "underpass"], [1, 4, "overpass"]]
+    assert metrics(result) == metrics(run(payload))
+    assert metrics(result)[:4] == [3, 1, 1, 3]
+    with pytest.raises(ValueError, match="Overpasses"):
+        run({**payload, "overpasses": [[0, 0]]})
 
 
 def test_only_road_losses_are_eligible():

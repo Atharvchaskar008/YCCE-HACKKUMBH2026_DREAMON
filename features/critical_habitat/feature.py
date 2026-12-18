@@ -57,13 +57,15 @@ def _validate(grid, payload):
                 or not all(_number(v, -180, 180) for v in b)
                 or not (b[0] < b[2] and -90 <= b[1] < b[3] <= 90)):
             raise ValueError("Supply [west, south, east, north] WGS84 bounds for a custom grid.")
-    removed, highway, crossings = (
+    removed, highway, crossings, overpasses = (
         _locations(payload.get(key, []), rows, cols, key)
-        for key in ("removed", "highway", "crossings")
+        for key in ("removed", "highway", "crossings", "overpasses")
     )
     if not crossings <= highway:
         raise ValueError("Crossings must be on the simulated highway.")
-    return removed | highway, highway, crossings
+    if not overpasses <= crossings:
+        raise ValueError("Overpasses must be active crossings.")
+    return removed | highway, highway, crossings, overpasses
 
 
 def _locations(cells, rows, cols, key):
@@ -218,13 +220,13 @@ def run(payload: dict) -> dict:
     if not isinstance(payload, dict) or type(payload.get("seed", 0)) is not int:
         raise ValueError("Expected an object with an optional integer seed.")
     if payload.keys() - {"seed", "grid", "demo", "habitat", "suitable_threshold", "bounds",
-                         "removed", "highway", "crossings"}:
+                         "removed", "highway", "crossings", "overpasses"}:
         raise ValueError("Unexpected parameter. See the Critical Habitat Detector input guide.")
     threshold = payload.get("suitable_threshold", 0.5)
     if not _number(threshold, 0.01, 0.99):
         raise ValueError("Suitability threshold must be between 0.01 and 0.99.")
     grid, source = _source(payload, threshold)
-    blocked, highway, crossings = _validate(grid, payload)
+    blocked, highway, crossings, overpasses = _validate(grid, payload)
     graph = _graph(grid, threshold)
     if not blocked.issubset(graph):
         raise ValueError("Only known suitable cells can be removed.")
@@ -301,7 +303,8 @@ def run(payload: dict) -> dict:
 
     tables.extend([
         {"id": "CH-T7", "label": "Highway footprint", "columns": ["Row", "Column", "Passage"],
-         "rows": [[r + 1, c + 1, "crossing" if (r, c) in crossings else "blocked"]
+         "rows": [[r + 1, c + 1, "overpass" if (r, c) in overpasses else
+                   "underpass" if (r, c) in crossings else "blocked"]
                   for r, c in sorted(highway)]},
         {"id": "CH-T8", "label": "Single-cell crossing candidates",
          "columns": ["Rank", "Row", "Column", "Regions now", "Regions after", "Pairs reconnected"],
