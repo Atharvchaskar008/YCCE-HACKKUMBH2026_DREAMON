@@ -1,4 +1,5 @@
-"""Verification tests for the Woolly Mammoth vs Asian Elephant real NCBI MC1R pair."""
+"""Verification tests for Woolly Mammoth MC1R preset and ancient-DNA damage profiling."""
+import json
 from pathlib import Path
 
 import server
@@ -8,6 +9,9 @@ from shared.bio import parse_fasta, translate
 ROOT = Path(__file__).resolve().parent.parent
 MAMMOTH_FASTA = ROOT / "real_data" / "genomics" / "mammuthus_primigenius_MC1R_cds.fasta"
 ELEPHANT_FASTA = ROOT / "real_data" / "genomics" / "elephas_maximus_MC1R_cds.fasta"
+TIGER_FASTA = ROOT / "real_data" / "genomics" / "panthera_tigris_TRPV3_cds.fasta"
+LION_FASTA = ROOT / "real_data" / "genomics" / "panthera_leo_TRPV3_cds.fasta"
+ANCIENT_DIR = ROOT / "data" / "ancient"
 
 
 def test_mammoth_and_elephant_mc1r_cds_and_protein_parity():
@@ -57,3 +61,50 @@ def test_mammoth_vs_elephant_preset_runs_compare_orthologs():
     gates = {g["id"]: g for g in res["gates"]}
     assert gates["molecular-comparison"]["state"] == "partial"
     assert gates["molecular-comparison"].get("evidence")
+
+
+def test_modern_pair_shows_no_damage_signature():
+    """Tiger vs lion is modern on both sides. A damage detector that fires here
+    is detecting noise, not chemistry."""
+    lion = LION_FASTA.read_text(encoding="utf-8")
+    tiger = TIGER_FASTA.read_text(encoding="utf-8")
+    res = genomics.run({
+        "surrogate_fasta": lion,
+        "target_fasta": tiger,
+        "kmer": 10,
+        "band": 128,
+        "seed": 42,
+    })
+    metrics = {m["id"]: m["value"] for m in res["metrics"]}
+    assert metrics["GN-M20"] == 0
+    assert metrics["GN-M21"] == 0
+    assert metrics["GN-M23"] == 0
+    assert metrics["GN-M24"] == metrics["GN-M1"]
+
+
+def test_synthetic_ancient_fragment_deamination_decay_and_correction():
+    ref = (ANCIENT_DIR / "SYNTHETIC_elephant_mc1r_120bp_ref.fasta").read_text(encoding="utf-8")
+    dmg = (ANCIENT_DIR / "SYNTHETIC_mammoth_mc1r_120bp_damaged.fasta").read_text(encoding="utf-8")
+    truth = json.loads((ANCIENT_DIR / "ground_truth.json").read_text(encoding="utf-8"))
+
+    res = genomics.run({
+        "surrogate_fasta": ref,
+        "target_fasta": dmg,
+        "kmer": 10,
+        "band": 64,
+        "cds_start": 0,
+        "seed": 42,
+    })
+    metrics = {m["id"]: m["value"] for m in res["metrics"]}
+    assert metrics["GN-M20"] == len(truth["planted_5p_ct_positions_0based"])
+    assert metrics["GN-M21"] == len(truth["planted_3p_ga_positions_0based"])
+    assert metrics["GN-M23"] == truth["expected_reclassified_count"]
+    assert isinstance(metrics["GN-M22"], float) and metrics["GN-M22"] > 1.0
+    assert metrics["GN-M24"] > metrics["GN-M1"]
+    assert metrics["GN-M24"] == 99.167
+
+    decay_chart = next(c for c in res["charts"] if c["id"] == "GN-C3")
+    pts = decay_chart["series"][0]["points"]
+    assert pts[0][0] == 1 and pts[0][1] == 100.0
+    assert any("statistical signature consistent with post-mortem deamination" in lim
+               for lim in res["limitations"])
