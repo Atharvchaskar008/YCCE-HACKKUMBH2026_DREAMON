@@ -16,6 +16,7 @@ import math
 import random
 
 from features.trophic.feature import compare
+from features.habitat import climate
 
 MAX_SIDE = 60
 
@@ -34,7 +35,13 @@ def _num(payload, key, default, lo, hi, cast=float):
 
 
 def _parse(payload):
+    source = payload.get("climate_source", "synthetic")
+    if source not in ("synthetic", "worldclim", "era5"):
+        raise ValueError("climate_source must be synthetic, worldclim or era5")
+    if source != "synthetic":
+        payload = {**payload, "rows": 12, "cols": 16, "cell_km": 30, "unsurveyed_pct": 0}
     cfg = {
+        "climate_source": source,
         "rows": _num(payload, "rows", 24, 4, MAX_SIDE, int),
         "cols": _num(payload, "cols", 32, 4, MAX_SIDE, int),
         "cell_km": _num(payload, "cell_km", 2.0, 0.1, 100.0),
@@ -89,6 +96,8 @@ def _terrain(cfg):
 
 def _temp(cell, cfg, warming):
     """Temperature from base lapse rate plus the scenario's warming offset."""
+    if "temp" in cell:
+        return cell["temp"] + warming
     return (cfg["base_temp_c"]
             - (cell["elev"] / 100.0) * cfg["lapse_c_per_100m"]
             + warming)
@@ -96,7 +105,9 @@ def _temp(cell, cfg, warming):
 
 def _suitability(cell, cfg, warming, precip_scale):
     """0..1 suitability, or None when the cell was never surveyed."""
-    if not cell["surveyed"] or cell["precip"] in (None, "unknown") or cell["elev"] in (None, "unknown"):
+    if not cell["surveyed"] or cell["precip"] in (None, "unknown"):
+        return None
+    if cell.get("temp", cell["elev"]) in (None, "unknown"):
         return None
     t = _temp(cell, cfg, warming)
     # Gaussian thermal response around the optimum
@@ -159,7 +170,11 @@ def _edge_cells(grid, rows, cols, thresh):
 
 def scenario(payload):
     cfg = _parse(payload)
-    terrain = _terrain(cfg)
+    source = cfg["climate_source"]
+    if source == "synthetic":
+        terrain = _terrain(cfg)
+    else:
+        terrain, agreement = climate.central_india(source)
     rows, cols = cfg["rows"], cfg["cols"]
     cell_area = cfg["cell_km"] ** 2
 
@@ -178,7 +193,17 @@ def scenario(payload):
 
     food = compare(cells(before, 0, 1),
                    cells(after, cfg["warming_c"], 1 + cfg["precip_change_pct"] / 100), cfg)
-    food["assumptions"].append(f"Synthetic {rows}x{cols} terrain, seed {cfg['seed']}.")
+    if source == "synthetic":
+        food["assumptions"].append(f"Synthetic {rows}x{cols} terrain, seed {cfg['seed']}.")
+    else:
+        food["assumptions"].append(
+            f"Central India, {climate.SOURCES[source]}. Approximate 30 km square cells. "
+            "Local temperatures are used directly without a second elevation correction.")
+        food["metrics"].extend(agreement)
+        food["citations"].extend(climate.CITATIONS)
+        food["limitations"].append(
+            "WorldClim normals and ERA5 2023 cover different periods. Paired differences "
+            "describe climate inputs and cannot establish habitat model accuracy.")
     return cfg, before, after, food
 
 
@@ -327,6 +352,12 @@ def run(payload: dict) -> dict:
          "detail": "Terrain generation and unsurveyed-cell placement derive from this seed only."},
     ]
 
+    synthetic = cfg["climate_source"] == "synthetic"
+    if not synthetic:
+        cites = [c for c in cites if c["id"] not in ("HA-S1", "HA-S5", "HA-S10")]
+        cites.insert(0, {"id": "HA-S1", "kind": "record", "label": "Central India grid",
+                         "value": climate.SOURCES[cfg["climate_source"]],
+                         "detail": "192 cells at 0.3 degree spacing. See real_data/inputdata.md."})
     metrics = [
         {"id": "HA-M1", "label": "Suitable habitat - baseline",
          "value": b["suitable_km2"], "unit": "km2", "kind": "count",
@@ -466,12 +497,8 @@ def run(payload: dict) -> dict:
         "charts": charts,
         "citations": cites + food["citations"],
         "assumptions": [
-            "TERRAIN IS SYNTHETIC. Elevation and precipitation are produced by a seeded "
-            "generator so the tool can be demonstrated without a data download. No real "
-            "landscape is represented.",
             "Warming is applied uniformly to every cell; no downscaling, no microclimate.",
             "Suitability is a declared formula, not a fitted species distribution model.",
-            "Unsurveyed cells are chosen at random by seed, not by any real survey gap.",
             "Cells are independent for scoring; dispersal is not simulated, so connectivity is "
             "measured on the grid rather than modelled as movement.",
             "Effective K applies largest-patch share to the lower of food and space limits.",
@@ -480,8 +507,7 @@ def run(payload: dict) -> dict:
         "limitations": [
             "This is a prototype for conservation staff. It cannot tell you whether any real "
             "habitat will persist.",
-            "Replacing the generator with real raster data is required before any field use; "
-            "the scoring code would be reused unchanged, the inputs would not.",
+            "Real climate data alone cannot establish field suitability.",
             "Area gains under warming are a property of the thermal curve, not evidence that "
             "warming helps; interrogate the optimum and tolerance before quoting them.",
             "No ecological claim is made about any named species.",
