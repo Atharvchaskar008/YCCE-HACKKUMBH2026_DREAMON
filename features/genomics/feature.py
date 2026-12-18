@@ -288,7 +288,11 @@ def run(payload: dict) -> dict:
     # ---- sliding-window divergence
     step = max(1, window // 3)
     pts = []
-    for start in range(0, max(1, len(per_col) - window + 1), step):
+    last_start = max(0, len(per_col) - window)
+    starts = list(range(0, last_start + 1, step))
+    if starts[-1] != last_start:
+        starts.append(last_start)  # Include the tail when the step misses it.
+    for start in starts:
         win = per_col[start:start + window]
         if win:
             pts.append([start, round(sum(win) / len(win) * 100, 3)])
@@ -440,8 +444,8 @@ def run(payload: dict) -> dict:
     decay_pts = dmg["decay_curve"] or [[1, 0.0]]
     charts = [
         {"id": "GN-C1", "kind": "line",
-         "label": f"Sliding-window divergence ({window} nt window, {step} nt step)",
-         "x_label": "alignment column", "y_label": "% divergent",
+         "label": f"DNA differences including gaps ({min(window, len(per_col))} columns per window)",
+         "x_label": "Window start (counting from 0)", "y_label": "Different columns (%)",
          "series": [{"name": "divergence", "points": pts}]},
         {"id": "GN-C2", "kind": "bar", "label": "Variant class counts",
          "x_label": "count", "y_label": "class",

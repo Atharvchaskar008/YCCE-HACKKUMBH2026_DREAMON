@@ -369,6 +369,27 @@ def _load_demo_fasta_text(species: dict) -> tuple[str, str]:
 
 def inspect_and_simulate(payload: dict) -> dict:
     """Run Module 1 inspection + illustrative simulation and emit shared assessment_context."""
+    if payload.get("measurements_only"):
+        mode = payload.get("input_mode", "fasta")
+        if mode not in ("fasta", "manual"):
+            raise ValueError("Choose FASTA or manual input.")
+        raw = payload.get("fasta_text")
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError("Upload a FASTA file or paste a sequence before creating a report.")
+        parsed = parse_iupac_fasta(raw, input_mode=mode)
+        stats = compute_sequence_statistics(parsed)
+        source = payload.get("source_name") or "Pasted sequence"
+        # Do not infer species or population outcomes from a sequence file.
+        context = {
+            "schema": "dreamon.assessment.v1", "source_name": source, "measurements_only": True,
+            "dataset_statistics": {key: stats[key] for key in (
+                "sequence_length", "record_count", "sequence_sha256", "counts", "percentages",
+                "gc_content_pct", "at_content_pct", "quality_tier", "records", "ambiguous_breakdown")},
+            "validation_results": {"is_valid": True, "format": parsed["format"], "warnings": stats["warnings"]},
+            "documented_limitations": ["The file alone cannot confirm species, origin or survival."],
+        }
+        return {"schema": "dreamon.inspector.v1", "title": "DNA file report", "source_name": source,
+                "real_statistics": stats, "assessment_context": context}
     seed = int(payload.get("seed", 20260101))
     species_id = payload.get("species_id")
     scenario_id = str(payload.get("scenario_id") or "bottleneck-recovery")

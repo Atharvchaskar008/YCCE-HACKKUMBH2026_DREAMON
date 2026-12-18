@@ -120,65 +120,54 @@ def deterministic_copilot_reply(context: dict, question: str, evidence_articles:
     sim = safe.get("illustrative_simulation") or {}
     sim_sum = sim.get("summary") or {}
     unc = sim.get("research_uncertainty") or {}
-    ev = safe.get("evidence_availability") or {}
-    ref_avail = ev.get("reference_data") or sp.get("reference_data_availability") or {}
 
     sp_name = sp.get("common_name") or "Selected species"
-    sci_name = sp.get("scientific_name") or "Unknown taxon"
     seq_len = ds.get("sequence_length", "unknown")
-    gc_pct = ds.get("gc_content_pct", "unknown")
     counts = ds.get("counts") or {}
     ambig_n = counts.get("ambiguous_total", 0)
-    ambig_pct = (ds.get("percentages") or {}).get("ambiguous", 0)
-    q_tier = ds.get("quality_tier", "unknown")
     warnings = val.get("warnings") or []
 
-    b_he0 = sim_sum.get("before_he_gen0", "unknown")
     b_he50 = sim_sum.get("before_he_gen50", "unknown")
     a_he50 = sim_sum.get("after_he_gen50", "unknown")
-    d_he = sim_sum.get("illustrative_delta_he", "unknown")
-    b_f50 = sim_sum.get("before_inbreeding_f_gen50", "unknown")
-    a_f50 = sim_sum.get("after_inbreeding_f_gen50", "unknown")
 
     q_lower = (question or "").lower()
 
+    if safe.get("measurements_only"):
+        summary = (f"The file contains {seq_len} DNA letters. The number of unclear letters is {ambig_n}. "
+                   "These counts cannot identify the species or predict survival.")
+        if "concern" in q_lower or "quality" in q_lower:
+            summary = warnings[0] if warnings else "The file passed the sequence format checks. Its origin is unverified."
+        elif "missing" in q_lower or "survival" in q_lower or "simulation" in q_lower:
+            summary = "Survival estimates need population and habitat data. A DNA file alone cannot provide them."
+        return _normalize_structured_reply(
+            {"assessment_summary": summary, "documented_concerns": warnings,
+             "research_limitations": safe.get("documented_limitations", []),
+             "evidence_gaps": ["The file's origin has not been independently verified."]},
+            refs=safe.get("verified_europe_pmc_references", []), mode="measured", mode_label="File measurements")
     if "explain" in q_lower or "simulation" in q_lower:
         summary = (
-            f"For {sp_name} ({sci_name}), real sequence inspection measured {seq_len} nt "
-            f"({gc_pct}% GC, {ambig_n} ambiguous bases / {ambig_pct}%, quality tier: {q_tier}). "
-            f"Separately, the {sim.get('scenario_label', 'illustrative simulation')} shows a predefined "
-            f"synthetic baseline declining from He {b_he0} to {b_he50} (inbreeding F={b_f50}) over 50 "
-            f"generations versus an illustrative rescue curve reaching He {a_he50} (F={a_f50}, delta +{d_he}). "
-            f"These curves are synthetic visual examples, not experimental predictions."
+            f"After 50 generations, genetic diversity scored {b_he50} without rescue and {a_he50} "
+            "with rescue. This is a simulated example. It cannot predict survival."
         )
     elif "concern" in q_lower:
         summary = (
-            f"Documented conservation and dataset concerns for {sp_name} ({sci_name}, status: "
-            f"{sp.get('iucn_status', 'unknown')}) include {len(sp.get('documented_concerns') or [])} "
-            f"species-level bottleneck risks and {len(warnings)} sequence validation warning(s) on the "
-            f"{seq_len} nt input ({q_tier} quality)."
+            f"The catalogue lists {len(sp.get('documented_concerns') or [])} concerns for {sp_name}. "
+            f"The file check raised {len(warnings)} warnings."
         )
     elif "missing" in q_lower or "gap" in q_lower:
         summary = (
-            f"Key missing information for {sp_name}: reference data availability is rated "
-            f"'{ref_avail.get('level', 'Unknown')}', the inspected upload covers only {seq_len} nt "
-            f"({ds.get('record_count', 0)} record(s)) rather than a full founder pedigree or whole-genome "
-            f"panel, and live empirical validation data is absent."
+            f"The file contains {seq_len} DNA letters. It cannot tell us how the animals are related "
+            "or whether a rescue would work in the wild."
         )
     elif "reliab" in q_lower or "evidence" in q_lower or "uncertain" in q_lower:
         summary = (
-            f"Evidence reliability assessment: overall research uncertainty is '{unc.get('overall_uncertainty', 'Elevated')}'. "
-            f"The nucleotide statistics ({seq_len} nt, {gc_pct}% GC, {ambig_n} ambiguous bases) are exact "
-            f"calculations on the uploaded input, whereas the before-and-after curves are predefined synthetic "
-            f"examples. Reference genome status: '{ref_avail.get('level', 'Unknown')}'."
+            f"We counted {seq_len} letters in the file. The population graph uses simulated data. "
+            f"Overall uncertainty is rated {unc.get('overall_uncertainty', 'unknown')}."
         )
     else:
         summary = (
-            f"Assessment Summary for {sp_name} ({sci_name}): Inspected {seq_len} nt across "
-            f"{ds.get('record_count', 0)} FASTA record(s) with {gc_pct}% GC and {ambig_n} ambiguous bases "
-            f"(quality: {q_tier}). Illustrative synthetic comparison shows delta He +{d_he} at generation 50 "
-            f"under '{unc.get('overall_uncertainty', 'Elevated')}' research uncertainty. "
-            f"{len(safe.get('verified_europe_pmc_references') or [])} verified Europe PMC reference(s) attached."
+            f"The file contains {seq_len} DNA letters. The number of unclear letters is {ambig_n}. "
+            "The population results are examples only."
         )
 
     concerns = list(sp.get("documented_concerns") or [])
@@ -207,7 +196,7 @@ def deterministic_copilot_reply(context: dict, question: str, evidence_articles:
         },
         refs=refs,
         mode="deterministic-fallback",
-        mode_label="Deterministic Fallback (Gemini API unavailable)",
+        mode_label="Offline summary",
         reason=reason or "No server-side GEMINI_API_KEY configured; generated deterministically from calculated statistics.",
     )
 
@@ -218,6 +207,8 @@ def ask_copilot(context: dict, question: str, evidence_articles: list | None = N
         raise ValueError("Run DNA inspection & simulation first so assessment_context is populated.")
 
     q = str(question or "").strip() or "Summarise this assessment."
+    if context.get("measurements_only"):
+        return deterministic_copilot_reply(context, q, evidence_articles)
     safe_ctx = sanitize_context_for_ai(context, evidence_articles)
     refs = safe_ctx.get("verified_europe_pmc_references") or []
 
@@ -238,7 +229,7 @@ def ask_copilot(context: dict, question: str, evidence_articles: list | None = N
         "2) Distinguish real calculated sequence statistics from illustrative synthetic simulation numbers. "
         "3) NEVER invent citations, DOIs, or biological measurements not in the JSON. "
         "4) NEVER claim experimentally validated genetic risk prediction or generate actionable CRISPR/genetic editing instructions. "
-        "5) Return valid JSON with keys: assessment_summary (string), documented_concerns (string[]), "
+        "5) Return valid JSON with keys: assessment_summary (one or two plain sentences under 40 words for a beginner), documented_concerns (string[]), "
         "research_limitations (string[]), evidence_gaps (string[]), scientific_disclaimer (string)."
     )
 
@@ -272,6 +263,8 @@ def ask_copilot(context: dict, question: str, evidence_articles: list | None = N
             payload = json.loads(resp.read().decode("utf-8"))
         text = payload["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
+        if not isinstance(parsed, dict) or not 1 <= len(str(parsed.get("assessment_summary") or "").split()) <= 40:
+            return deterministic_copilot_reply(safe_ctx, q, refs, reason="Used the short offline summary.")
         return _normalize_structured_reply(
             parsed,
             refs=refs,

@@ -26,7 +26,7 @@ function niceTicks(lo, hi, count = 5) {
   const raw = span / count;
   const mag = Math.pow(10, Math.floor(Math.log10(raw)));
   const norm = raw / mag;
-  const step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
+  const step = (norm > 5 ? 10 : norm > 2 ? 5 : norm > 1 ? 2 : 1) * mag;
   const start = Math.ceil(lo / step) * step;
   const out = [];
   for (let v = start; v <= hi + step * 1e-9; v += step) out.push(Number(v.toFixed(10)));
@@ -78,6 +78,16 @@ function hatchPattern(svg, id) {
 }
 
 /* ------------------------------------------------------------------- line */
+export function nearestPosition(sorted, x) {
+  let lo = 0, hi = sorted.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (sorted[mid] < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo && x - sorted[lo - 1] <= sorted[lo] - x ? sorted[lo - 1] : sorted[lo];
+}
+
 function drawLine(host, chart) {
   const W = 760, H = 300;
   const M = { t: 14, r: 112, b: 40, l: 54 };
@@ -125,6 +135,11 @@ function drawLine(host, chart) {
     // The dash length is the path's own length, measured after insertion, so
     // the reveal is even regardless of how long the series is. Series after
     // the first start fractionally later, so they separate rather than race.
+    if (s.points.length <= 100) {
+      for (const [x, y] of s.points.slice(0, -1)) {
+        el("circle", {cx: px(x), cy: py(y), r: 2.7, fill: color}, svg);
+      }
+    }
     const path = el("path", { d, fill: "none", stroke: color, "stroke-width": 2,
       "stroke-linejoin": "round", "stroke-linecap": "round",
       "data-draw": "", "data-series": String(i) }, svg);
@@ -152,6 +167,8 @@ function drawLine(host, chart) {
   });
 
   // crosshair + tooltip across all series at the nearest x
+  const positions = [...new Set(xs)].sort((a, b) => a - b);
+  const byPosition = chart.series.map(s => new Map(s.points));
   const cross = el("line", { class: "ax-line", y1: M.t, y2: H - M.b,
     stroke: "var(--text-secondary)", opacity: 0 }, svg);
   const hit = el("rect", { x: M.l, y: M.t, width: W - M.l - M.r, height: H - M.t - M.b,
@@ -160,15 +177,15 @@ function drawLine(host, chart) {
     const box = svg.getBoundingClientRect();
     const vx = ((e.clientX - box.left) / box.width) * W;
     const xv = x0 + ((vx - M.l) / (W - M.l - M.r)) * (x1 - x0);
-    const idx = Math.max(0, Math.min(chart.series[0].points.length - 1, Math.round(xv)));
+    const x = nearestPosition(positions, xv);
     cross.setAttribute("opacity", ".5");
-    cross.setAttribute("x1", px(chart.series[0].points[idx][0]));
-    cross.setAttribute("x2", px(chart.series[0].points[idx][0]));
+    cross.setAttribute("x1", px(x));
+    cross.setAttribute("x2", px(x));
     const rows = chart.series.map((s, i) => {
-      const p = s.points[idx];
-      return p ? `<div><span style="color:${seriesColor(i)}">&#9632;</span> ${s.name}: <b>${fmt(p[1])}</b></div>` : "";
+      const value = byPosition[i].get(x);
+      return Number.isFinite(value) ? `<div><span style="color:${seriesColor(i)}">&#9632;</span> ${s.name}: <b>${fmt(value)}</b></div>` : "";
     }).join("");
-    showTip(e, `<div class="muted tiny">${chart.x_label || "x"} ${fmt(chart.series[0].points[idx][0])}</div>${rows}`);
+    showTip(e, `<div class="muted tiny">${chart.x_label || "x"} ${fmt(x)}</div>${rows}`);
   });
   hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
 

@@ -27,9 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 NARRATION_DISCLAIMER = (
-    "This wording was generated from figures that were already computed. The narration layer "
-    "cannot produce a measurement: every number here is checked against the computed result "
-    "before it is shown."
+    "Based on this run. See the evidence for details."
 )
 
 # ---------------------------------------------------------------------------
@@ -254,33 +252,78 @@ def computed_facts(result: dict) -> dict:
     }
 
 
+def short_report(result: dict) -> str:
+    """Describe the measured result without guessing a cause or a missing value."""
+    values = {m["id"]: m.get("value") for m in result.get("metrics", []) if "id" in m}
+    feature = result.get("feature")
+
+    def numbers(*ids):
+        return all(type(values.get(key)) in (int, float) for key in ids)
+
+    def show(key):
+        return _fmt(values[key])
+
+    if feature == "genomics" and numbers("GN-M1", "GN-M2"):
+        return (f"The DNA samples matched at {show('GN-M1')}% of the positions compared. "
+                f"Different letters appeared at {show('GN-M2')} positions. Gaps were counted separately.")
+    if feature == "crispr" and numbers("CR-M2", "CR-M3"):
+        return (f"The model flagged {show('CR-M3')} of {show('CR-M2')} candidates as high risk. "
+                "This check cannot establish safety.")
+    if feature == "population" and numbers("PO-M1", "PO-M2"):
+        a, b = values["PO-M1"], values["PO-M2"]
+        if a == b:
+            return f"Both pairing methods gave the same genetic diversity score in this simulation ({show('PO-M1')})."
+        better = "Planned" if b > a else "Random"
+        return (f"{better} pairing preserved more genetic diversity in this simulation. "
+                f"Planned pairing scored {show('PO-M2')} and random pairing scored {show('PO-M1')}.")
+    if feature == "pipeline" and numbers("PL-M6", "PL-M7"):
+        return (f"In the simulation, the population died out in {show('PL-M6')}% of trials with random pairing "
+                f"and {show('PL-M7')}% with planned pairing and rescue. Real outcomes may differ.")
+    if feature == "critical_habitat" and numbers("CH-M2", "CH-M3"):
+        regions = values["CH-M3"]
+        area = "one connected area" if regions == 1 else f"{show('CH-M3')} separate areas"
+        if not regions:
+            return "The map has no suitable habitat at this setting."
+        links = values["CH-M2"]
+        risk = ("Blocking one key square would split an area." if links == 1 else
+                f"Blocking any of {show('CH-M2')} key squares would split an area." if links else
+                "No single square would split an area if blocked.")
+        return f"The map shows {area} of suitable habitat. {risk}"
+    if feature == "weaklinks" and numbers("WL-M1", "WL-M3", "WL-M4"):
+        if values["WL-M3"] != values["WL-M4"]:
+            return f"Removing the selected habitat changed the number of separate areas from {show('WL-M3')} to {show('WL-M4')}."
+        return (f"The map has {show('WL-M3')} separate habitat areas. "
+                f"Blocking any one of the {show('WL-M1')} weak links could split an area."
+                if values["WL-M1"] else "No single square would split a habitat area if blocked.")
+    if feature == "corridors" and numbers("CO-M1", "CO-M5", "CO-M6"):
+        if not values["CO-M1"]:
+            return "The model found no suitable route to reconnect the habitat with these settings."
+        routes = "one corridor" if values["CO-M1"] == 1 else f"{show('CO-M1')} corridors"
+        return (f"The model suggests {routes}. Restoration would change the number of separate "
+                f"habitat areas from {show('CO-M5')} to {show('CO-M6')}.")
+    if feature == "habitat":
+        if result.get("title") == "Food Chain & Carbon" and numbers("HA-M8", "HA-M9", "HA-M14", "HA-M15"):
+            return (f"The model estimates the habitat could support {show('HA-M8')} animals before the change "
+                    f"and {show('HA-M9')} afterward. Estimated carbon storage was {show('HA-M14')} million "
+                    f"tonnes before and {show('HA-M15')} million tonnes afterward.")
+        if numbers("HA-M1", "HA-M2", "HA-M3"):
+            delta = values["HA-M3"]
+            if not delta:
+                return f"Total suitable habitat stayed at {show('HA-M1')} km² in the model."
+            direction = "increased" if delta > 0 else "decreased"
+            return (f"In this model, suitable habitat {direction} by {_fmt(abs(delta))} km², "
+                    f"from {show('HA-M1')} to {show('HA-M2')} km².")
+    return "There is too little information for a comparison. Check the recorded results."
+
+
 def deterministic_briefing(result: dict) -> dict:
     """Plain-English briefing with no network and no model. Always available."""
-    feature = result.get("feature") or "result"
-    guide = lab_guide(feature)
-    facts = computed_facts(result)
-
-    met = [g for g in facts["checks"] if g["state"] == "met"]
-    open_ = [g for g in facts["checks"] if g["state"] != "met"]
-
-    found = result.get("headline") or "The run completed."
-    lines = [f"**What was found.** {found}"]
-
-    if facts["figures"]:
-        head = facts["figures"][:3]
-        joined = "; ".join(f"{f['label']} came out at {f['value']}" for f in head)
-        lines.append(f"**The headline figures.** {joined}.")
-
-    if met:
-        lines.append(
-            f"**What this proves.** {len(met)} of {len(facts['checks'])} scientific checks passed, "
-            f"each carrying the measurement that proves it. "
-            + (f"{len(open_)} is still open and is marked as such." if open_ else
-               "None were left open.")
-        )
-
-    if facts["limitations"]:
-        lines.append(f"**What it does not claim.** {facts['limitations'][0]}")
+    guide = lab_guide(result.get("feature") or "result")
+    lines = [short_report(result)]
+    checks = result.get("gates") or []
+    if checks:
+        passed = sum(g.get("state") == "met" for g in checks)
+        lines.append(f"{passed} of {len(checks)} model checks passed.")
 
     return {
         "mode": "deterministic",
@@ -386,9 +429,9 @@ SYSTEM_PROMPT = (
     "subtracting, averaging or converting units - causes your whole answer to be "
     "discarded. When in doubt, write 'most', 'a small number of' or 'roughly a quarter' "
     "instead of a figure.\n"
-    "Return JSON with keys: what_it_does (string, 2-3 sentences), why_it_matters (string, "
-    "2-3 sentences), briefing (array of 3-5 strings, each a short plain-English paragraph "
-    "about THIS specific result), how_to_read_it (string, 1-2 sentences)."
+    "Return JSON with keys what_it_does, why_it_matters and how_to_read_it (one short sentence each), "
+    "and briefing (one or two plain sentences in an array, up to 45 words total). "
+    "Lead with the result. Avoid acronyms and Markdown."
 )
 
 
@@ -459,6 +502,9 @@ def narrate(result: dict, timeout: int = 32) -> dict:
         how = str(parsed.get("how_to_read_it") or "").strip()
 
         ok, invented = verify_numbers(" ".join(briefing + [what, why, how]), facts)
+        if len(briefing) > 2 or len(" ".join(briefing).split()) > 45:
+            base["fallback_reason"] = "Used the shorter offline summary."
+            return base
         if ok and briefing:
             break
         last_invented = invented

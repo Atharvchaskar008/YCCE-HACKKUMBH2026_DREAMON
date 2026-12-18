@@ -1,5 +1,6 @@
 /** Critical Habitat Detector. A live scenario stays separate from its saved run. */
 import { el, field, selectField, numberField, button } from "../../web/shared/ui.js";
+import { printButton } from "../../web/shared/reports.js";
 
 const colours = {
   connected: "#44b886", ordinary: "#145943", critical: "#ffd252",
@@ -431,7 +432,10 @@ export function renderResult(host, result, onUpdate) {
     }
     left.append(container, tip, key);
     body.append(left, info);
-    root.append(head, stats, actions, status, body);
+    head.append(printButton(current, "Wildlife crossings"));
+    root.append(head);
+    if (current.summary) root.append(el("p", "", current.summary));
+    root.append(stats, actions, status, body);
 
     async function edit(next, roads = highway, passages = crossings, bridges = overpasses) {
       if (state.busy) return;

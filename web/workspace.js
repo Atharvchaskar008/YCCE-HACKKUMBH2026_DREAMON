@@ -239,11 +239,11 @@ export function dashboard(host, runs, records, data, go, open) {
   copy.append(controls);
   hero.append(copy);
   const scores = el("div", "score-grid");
-  score(scores, "history", "Saved analyses", runs.length, "Open history →", go);
+  score(scores, "history", "Saved analyses", runs.length, runs.some(r => r.demo) ? "Includes " + runs.filter(r => r.demo).length + " demos" : "Open history →", go);
   score(scores, "species", "Species profiles", Object.keys(records).length, "IUCN assessments →", go);
   score(scores, "habitat", "Climate sources", "2", "WorldClim + ERA5 →", go);
   const rescue = data.rescue_margin;
-  score(scores, "benchmarks", "Pairing wins", rescue.wins + "/" + rescue.trials, "Benchmark seeds →", go);
+  score(scores, "benchmarks", "Pairing wins", rescue.wins + "/" + rescue.trials, "Saved benchmark →", go);
   const quick = el("section", "study-box quick");
   const heading = el("h2", "", "Quick actions");
   heading.prepend(icon("star"));
@@ -259,8 +259,8 @@ export function dashboard(host, runs, records, data, go, open) {
   const chart = el("section", "study-box");
   const legend = el("div", "legend-keys");
   legend.append(el("span", "", "Random"), el("span", "", "Paired"));
-  chart.append(el("h2", "", "Genetic diversity by pairing strategy"),
-    el("p", "muted", "Expected heterozygosity (0–1) · Saved benchmark"), legend, comparison(rescue.rows));
+  chart.append(el("h2", "", "Saved benchmark: genetic diversity"),
+    el("p", "muted", "Fixed simulation results. New uploads do not change this chart."), legend, comparison(rescue.rows));
   const recent = el("section", "study-box");
   const more = button("View all", () => go("history"));
   more.className = "text-link";

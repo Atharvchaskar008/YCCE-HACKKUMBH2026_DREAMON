@@ -30,7 +30,7 @@ from features.inspector.species_adapter import load_species_catalogue  # noqa: E
 from features.inspector.feature import inspect_and_simulate  # noqa: E402
 from features.inspector.copilot import ask_copilot, SUGGESTED_QUESTIONS  # noqa: E402
 from features.inspector.evidence import search_europe_pmc  # noqa: E402
-from shared.narrate import narrate, lab_guide, LAB_GUIDE  # noqa: E402
+from shared.narrate import narrate, lab_guide, LAB_GUIDE, short_report  # noqa: E402
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DREAMON_PORT", "8765"))
@@ -395,11 +395,7 @@ def answer(run, question):
         # measured figure underneath their question and read it as the answer.
         # Saying plainly what can be asked instead is the honest help.
         return {
-            "answer": ("Nothing in this run answers that. It was not computed, rather "
-                       "than withheld - this answers only from what this run measured, "
-                       "and never from outside it. Try asking what it found, what it "
-                       "does not claim, what it assumed, whether the data is real, or "
-                       "how to reproduce it."),
+            "answer": "That was not computed in this run. Try a question below.",
             "facts": [], "question": question, "run_id": run["run_id"],
             "method": "local-retrieval",
             "suggestions": ["What did this find?", "What does this not claim?",
@@ -409,12 +405,10 @@ def answer(run, question):
                        "No language model, no key, no inference."),
         }
     return {
-        "answer": "Answering only from run " + run["run_id"] + ". Matching measured facts:",
+        "answer": "Here’s what this run found.",
         "facts": top, "question": question, "run_id": run["run_id"],
         "method": "local-retrieval",
-        "notice": ("Deterministic keyword retrieval over this run's stored facts. "
-                   "No language model, no key, no inference. "
-                   "A chatbot cannot supply scientific results."),
+        "notice": "Only saved results were used. No language model was involved.",
     }
 
 
@@ -427,6 +421,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- helpers
     def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, dict) and body.get("schema") == SCHEMA_RESULT:
+            # Add plain language to fresh, archived and exported results without rewriting saved files.
+            body = {**body, "summary": short_report(body)}
         if isinstance(body, (dict, list)):
             body = json.dumps(body, indent=2).encode("utf-8")
         elif isinstance(body, str):
@@ -534,6 +531,18 @@ class Handler(BaseHTTPRequestHandler):
     # -- POST
     def do_POST(self):
         path = unquote(urlparse(self.path).path)
+        if path == "/api/sequence-pdf":
+            from features.inspector.pdf_input import MAX_PDF_BYTES, read_sequence_pdf
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 < length <= MAX_PDF_BYTES:
+                    return self._fail(413, "invalid_size", "Choose a nonempty PDF up to 4 MB.")
+                sequence = read_sequence_pdf(self.rfile.read(length))
+            except ValueError as exc:
+                return self._fail(400, "invalid_pdf", str(exc))
+            except ImportError:
+                return self._fail(503, "pdf_unavailable", "PDF support needs pypdf. Use the FASTA file instead.")
+            return self._send(200, {"fasta_text": sequence})
         try:
             body = self._read_json()
         except ValueError as e:

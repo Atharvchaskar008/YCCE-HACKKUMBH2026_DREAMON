@@ -9,7 +9,7 @@
 import { el, button } from "./shared/ui.js";
 import { metricRow, dataTable, bulletList, citeLink } from "./shared/render.js";
 import { drawChart, SEQ } from "./shared/charts.js";
-import { dnaHelix, alignmentRibbon, guideTrack, plate } from "./shared/biovis.js";
+import { reportGraph, reportSource, printButton, screeningSummary, flagExample } from "./shared/reports.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -20,9 +20,15 @@ const S = {
 };
 
 const api = async (path, opts) => {
-  const r = await fetch(path, opts);
+  const r = await fetch(path, opts).catch(() => {
+    throw new Error("Connection lost. Check the server and try again.");
+  });
   const body = await r.json().catch(() => ({ message: `HTTP ${r.status}` }));
-  if (!r.ok) throw Object.assign(new Error(body.message || `HTTP ${r.status}`), { body });
+  if (!r.ok) {
+    if (r.status === 413) throw new Error("The upload is too large. Choose a smaller file.");
+    if (r.status >= 500) throw new Error("The server could not finish the request. Try again shortly.");
+    throw new Error(body.message || "Check the inputs and try again.");
+  }
   return body;
 };
 
@@ -107,13 +113,12 @@ const VIEW = {
     question: "What changed between the two genomes?",
     lede: "Align two orthologous sequences, scan the codons, and separate the changes that "
         + "alter a protein from the ones that do not.",
-    cta: "Compare sequences",
+    cta: "Scan & compare DNA",
   },
   crispr: {
-    question: "Is this edit safe enough to try?",
-    lede: "Find the usable PAM sites, score the on-target cut, then audit the whole supplied "
-        + "genome for places the guide could cut by mistake.",
-    cta: "Audit this guide",
+    question: "What did the model flag?",
+    lede: "A screening report cannot determine real-world safety.",
+    cta: "View screening report",
   },
   population: {
     question: "Would bringing in new founders help?",
@@ -161,6 +166,9 @@ function markRail() {
 /* ------------------------------------------------------------ view build */
 async function selectView(id) {
   S.view = id;
+  S.busy = false;
+  S.lastRequest = null;
+  $("print-report")?.replaceChildren();
   S.current = null;
   S.readInputs = S.renderResult = S.scenario = null;
   markRail();
@@ -235,6 +243,12 @@ async function renderFeatureView(host, fid) {
     return;
   }
   const m = viewHead(host, fid);
+  if (fid === "crispr") host.append(flagExample());
+  if (["pipeline", "population", "crispr"].includes(fid)) {
+    host.append(el("p", "tiny muted", fid === "population"
+      ? "Population charts show model estimates, not field observations."
+      : "This model can use built-in examples for empty inputs. Check the input sources under Show evidence."));
+  }
   if (S.view === "food") m.cta = "Calculate food supply";
 
   const controls = el("div", "controls");
@@ -297,6 +311,23 @@ async function renderFeatureView(host, fid) {
   results.id = "results";
   host.appendChild(results);
 
+  // A result belongs to one version of this form, including asynchronous loads.
+  results.revision = 0;
+  function invalidateReport() {
+    results.revision++;
+    const hadReport = results.hasChildNodes() || S.busy;
+    results.replaceChildren();
+    $("print-report")?.replaceChildren();
+    S.current = null;
+    S.lastRequest = null;
+    repeat.disabled = true;
+    if ($("remove-link")) $("remove-link").disabled = true;
+    if (hadReport) status.textContent = "Inputs changed. Run again for updated results.";
+  }
+  for (const event of ["input", "change", "preset-loaded"]) {
+    controls.addEventListener(event, invalidateReport);
+  }
+
   // load the module's own form, then bind the plain-English dials to it
   try {
     const mod = await import(`/features/${fid}/panel.js`);
@@ -308,6 +339,12 @@ async function renderFeatureView(host, fid) {
     S.scenario = mod.scenario || null;
     if (S.scenario) S.scenario.clear();
     buildDials(dialHost, formHost, m.dials || []);
+    if (fid === "genomics") {
+      advanced.querySelector("summary").textContent = "Advanced settings";
+      advanced.insertBefore(formHost.querySelector(".dna-settings"), seedWrap);
+      formHost.className = "dna-inputs";
+      controls.prepend(formHost);
+    }
     if (fid === "habitat") {
       const primary = el("div", "primary-fields");
       const keys = S.view === "food" ? ["climate_source", "transfer_efficiency", "carbon_t_per_km2"]
@@ -326,7 +363,7 @@ async function renderFeatureView(host, fid) {
     controls.insertBefore(b, dialHost);
   }
   if (!(m.dials || []).length) {
-    advanced.open = true;
+    advanced.open = fid !== "genomics";
     dialHost.remove();
   }
 }
@@ -416,65 +453,86 @@ function showError(msg) {
   if (!host) return;
   host.replaceChildren();
   const b = el("div", "banner err");
-  b.appendChild(el("b", null, "This run was rejected. "));
+  S.current = null;
+  b.setAttribute("role", "alert");
+  b.appendChild(el("b", null, "Report unavailable. "));
   b.appendChild(document.createTextNode(msg));
   host.appendChild(b);
   const st = $("run-status");
-  if (st) { st.className = "runstatus"; st.textContent = "Nothing was saved."; }
+  if (st) { st.className = "runstatus"; st.textContent = "Check the message below."; }
 }
 
 async function execute(fid) {
   const destination = $("results");
+  const revision = destination.revision;
   let payload = {};
   try {
-    payload = S.readInputs ? await S.readInputs() : {};
+    if ($("preset-pick")?.getAttribute("aria-busy") === "true")
+      throw new Error("Wait for the dataset to finish loading.");
+    if (!S.readInputs) throw new Error("The input form is unavailable. Reload the page.");
+    for (const field of $("run-btn").closest(".controls").querySelectorAll('input[type="number"]:enabled')) {
+      const label = field.closest("label")?.querySelector("b")?.textContent || field.name;
+      const integer = field.step === "1" || field.id === "seed";
+      const value = field.valueAsNumber;
+      if (!Number.isFinite(value) || (integer && !Number.isInteger(value)) ||
+          field.validity.rangeUnderflow || field.validity.rangeOverflow) {
+        const range = field.min && field.max ? ` between ${field.min} and ${field.max}`
+          : field.min ? ` of at least ${field.min}` : "";
+        const details = field.closest("details");
+        if (details) details.open = true;
+        field.focus();
+        throw new Error(`Enter a ${integer ? "whole " : ""}number${range} for ${label}.`);
+      }
+    }
+    payload = await S.readInputs();
   } catch (e) {
     return showError(e.message);
   }
   if (!destination.isConnected) return;
+  if (revision !== destination.revision) return;
   if (S.view === "food") payload.focus = "food";
   const req = {
     schema: "dreamon.request.v1",
     feature: fid,
-    seed: Number(S.seedInput && S.seedInput.value) || S.defaultSeed,
+    seed: S.seedInput.valueAsNumber,
     payload,
   };
-  setBusy(true, "Running…");
-  try {
-    const result = await api("/api/run", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
-    S.lastRequest = req;
-    await refreshRuns();
-    if (!destination.isConnected) return;
-    setBusy(false, `Saved · ${result.duration_ms} ms`);
-    showResult(result);
-  } catch (e) {
-    if (!destination.isConnected) return;
-    setBusy(false);
-    showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
-  }
+  await submitRun(req, destination);
 }
 
 async function repeatLast() {
-  if (!S.lastRequest) return;
-  const destination = $("results");
-  setBusy(true, "Repeating…");
+  if (S.lastRequest) await submitRun(S.lastRequest, $("results"), true);
+}
+
+async function submitRun(req, destination, repeat = false) {
+  const revision = destination.revision;
+  const changed = () => {
+    if (!destination.isConnected) return true;
+    if (revision === destination.revision) return false;
+    setBusy(false, "Inputs changed. Run again for updated results.");
+    return true;
+  };
+  setBusy(true, repeat ? "Repeating..." : "Running...");
   try {
     const result = await api("/api/run", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(S.lastRequest),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req),
     });
-    await refreshRuns();
-    if (!destination.isConnected) return;
-    const same = S.current && result.inputs_digest === S.current.inputs_digest;
-    setBusy(false, `Saved · ${result.duration_ms} ms` + (same ? " · Same inputs" : ""));
+    if (changed()) return;
+    if (!result?.run_id || !result.metrics?.length) throw new Error("No measurements came back. Check the data and retry.");
+    const same = repeat && S.current?.inputs_digest === result.inputs_digest;
+    S.lastRequest = req;
     showResult(result);
+    if (req.feature === "genomics") destination.scrollIntoView({ block: "start" });
+    setBusy(false, `Saved · ${result.duration_ms} ms` + (same ? " · Same inputs" : ""));
+    try {
+      await refreshRuns();
+    } catch {
+      if (destination.isConnected) $("run-status").textContent = "Report ready. Reload history to see the latest run.";
+    }
   } catch (e) {
-    if (!destination.isConnected) return;
+    if (changed()) return;
+    showError(e.message);
     setBusy(false);
-    showError(e.body ? `${e.body.code}: ${e.body.message}` : e.message);
   }
 }
 
@@ -515,6 +573,8 @@ async function openRun(runId) {
   await selectView(runView(run));
   if (S.view !== runView(run)) return;
   showResult(run);
+  $("results")?.prepend(el("p", "banner", (run.demo ? "Saved demo" : "Saved report") +
+    " from " + run.started_utc + ". The form above has its default settings."));
   $("results")?.scrollIntoView({block:"start"});
 }
 
@@ -542,6 +602,7 @@ function showResult(run) {
   }
   if (run.feature === "habitat") {
     const box = el("div", "study-box food-result");
+    box.append(el("p", "", sentence(run)), printButton(run, labels[runView(run)]));
     const food = run.tables.find(t => t.id === "TR-T1");
     box.append(el("h2", "", S.view === "food" ? labels.food : labels.habitat));
     const source = run.citations.find(c => c.id === "HA-S1");
@@ -563,8 +624,7 @@ function showResult(run) {
     box.append(el("small", "muted", "Model estimates · Uncalibrated"));
     host.append(box);
   } else host.appendChild(stagger(plainAnswer(run), 1));
-  const fig = labFigures(run);
-  if (fig) host.appendChild(stagger(fig, 3));
+  host.appendChild(stagger(reportGraph(run), 3));
 
   const m = meta(run.feature);
   const pair = (m.pair || [])
@@ -576,7 +636,7 @@ function showResult(run) {
 
   const details = evidence(run, S.view === "food" ? [] : pair);
   if (run.feature === "habitat") details.append(plainAnswer(run));
-  details.append(labBriefing(run));
+  if (run.feature !== "crispr") details.append(labBriefing(run));
   host.appendChild(stagger(details, 4));
   const rb = $("remove-link"), rs = $("restore-link");
   if (rb) rb.disabled = !worstLink(run);
@@ -591,20 +651,25 @@ function carbonLoss(run) {
 /** One paragraph, in the words a non-specialist uses. Numbers come from the run. */
 function plainAnswer(run) {
   const box = el("div", "answer");
-  box.appendChild(el("p", null, sentence(run)));
+  if (run.feature === "crispr") {
+    const screen = screeningSummary(run);
+    box.append(el("h2", "risk-unknown", screen.title), el("p", "", screen.message));
+  } else box.appendChild(el("p", null, sentence(run)));
+  box.appendChild(el("p", "tiny muted", reportSource(run)));
 
   const unk = unknownCount(run);
-  if (unk !== null) {
+  if (unk > 0) {
     box.appendChild(el("p", "unknown-note",
-      `${fmt(unk)} cells were never surveyed. They are drawn hatched and left out of every `
-      + "area total on this page: unknown is not the same as empty."));
+      `The totals exclude ${fmt(unk)} map squares with missing data.`));
   }
 
   const prov = el("p", "prov");
   prov.textContent =
     `${run.run_id} | seed ${run.seed} | ${run.started_utc} | ${run.duration_ms} ms | `
     + `${run.engine} | inputs ${run.inputs_digest}`;
-  box.appendChild(prov);
+  const info = el("details");
+  info.append(el("summary", "", "Run details"), prov);
+  box.appendChild(info);
 
   const row = el("div", "row");
   row.style.marginTop = "14px";
@@ -612,6 +677,7 @@ function plainAnswer(run) {
   dl.href = `/api/export/${run.run_id}.json`;
   dl.id = "export-link";
   dl.setAttribute("download", `${run.run_id}.json`);
+  if (run.feature !== "habitat") row.appendChild(printButton(run, labels[runView(run)]));
   row.appendChild(dl);
   row.appendChild(button("Ask DREAMON", () => {
     S.inspectRunId = run.run_id;
@@ -630,58 +696,7 @@ function unknownCount(run) {
 }
 
 function sentence(run) {
-  const f = run.feature;
-  if (f === "habitat") {
-    const b = mval(run, "HA-M1"), a = mval(run, "HA-M2"), d = mval(run, "HA-M3");
-    if (typeof b === "number" && typeof a === "number" && typeof d === "number") {
-      const pct = b ? Math.abs(d / b) * 100 : 0;
-      const dir = d < 0 ? "falls to" : d > 0 ? "rises to" : "stays at";
-      const tail = d < 0
-        ? `That is ${fmt(Math.abs(d))} km\u00b2 less \u2014 about ${pct.toFixed(0)}% of what `
-          + "wildlife has today."
-        : d > 0
-          ? `That is ${fmt(d)} km\u00b2 more, because some cooler high ground moves closer to `
-            + "the temperature this species prefers. Treat it as a result to interrogate, not "
-            + "as good news."
-          : "No cell crossed the suitability line either way, which is a result about this "
-            + "threshold rather than evidence of resilience.";
-      return `About ${fmt(b)} km\u00b2 of this landscape could support wildlife today. `
-           + `Under the warmer, drier scenario that ${dir} ${fmt(a)} km\u00b2. ${tail}`;
-    }
-  }
-  if (f === "weaklinks") {
-    const dp = mval(run, "WL-M5");
-    if (typeof dp === "number" && dp > 0) {
-      return `Taking out those cells broke the habitat into ${fmt(dp)} more separate piece(s). `
-           + `The largest connected area fell from ${fmt(mval(run, "WL-M6"))} km\u00b2 to `
-           + `${fmt(mval(run, "WL-M7"))} km\u00b2. Put them back and the network returns exactly `
-           + "as it was, because the landscape comes from the same seed.";
-    }
-    const n = mval(run, "WL-M1"), risk = mval(run, "WL-M2");
-    if (typeof n === "number") {
-      return n === 0
-        ? "No single place holds this habitat together: every patch survives the loss of any "
-          + "one cell on its own. Protection here does not hinge on one site."
-        : `${fmt(n)} single places hold this habitat together. Lose any one of them and a patch `
-          + `splits in two; the worst would cut off ${fmt(risk)} km\u00b2 from the rest.`;
-    }
-  }
-  if (f === "corridors") {
-    const n = mval(run, "CO-M1"), cost = mval(run, "CO-M2"), gain = mval(run, "CO-M3");
-    if (typeof n === "number" && n > 0) {
-      return `Restoring ${fmt(cost)} km\u00b2 of land along ${fmt(n)} corridor(s) would join the `
-           + "separated patches into one and grow the largest connected habitat by "
-           + `${fmt(gain)} km\u00b2 \u2014 ${fmt(mval(run, "CO-M4"))} km\u00b2 connected for every `
-           + "km\u00b2 restored. Every cell on these routes is already close enough to habitat "
-           + "for restoration to be plausible.";
-    }
-    if (typeof n === "number") {
-      return "No corridor is offered. The ground between these patches either scores below the "
-           + "compatibility floor or was never surveyed, and this tool will not plan a corridor "
-           + "through either.";
-    }
-  }
-  return run.headline || "This run produced no headline.";
+  return run.summary || run.headline || "No summary is available.";
 }
 
 /** Both maps, one shared legend, read on the same scale. */
@@ -737,6 +752,14 @@ function evidence(run, shownPair) {
   d.id = "evidence";
   d.appendChild(el("summary", null, "Show evidence"));
   const body = el("div", "evi-body");
+  if (run.feature === "crispr") {
+    body.append(el("h3", "", "What these counts mean"),
+      el("p", "", "Different inputs can produce the same count. Compare run input IDs to check whether the submitted data or settings changed. This report has no observed safety outcomes."),
+      el("p", "tiny", "Input ID: " + (run.inputs_digest || "unavailable")));
+    bulletList(body, "Limitations", run.limitations);
+    d.append(body);
+    return d;
+  }
 
   if ((run.metrics || []).length) {
     const sec = el("section");
@@ -898,13 +921,17 @@ function questionBox(run) {
       // They point at no citation, so rendering them as links would promise
       // evidence that does not exist.
       const SYNTHETIC = /^(FINDING|TITLE|RUN|ASSUMPTION-\d+|LIMITATION-\d+)$/;
-      for (const f of res.facts) {
+      const more = el("details");
+      more.append(el("summary", "", "More matching results"));
+      for (const [index, f] of res.facts.entries()) {
         const d = el("div", "fact");
-        d.appendChild(document.createTextNode(`${f.text} `));
+        const text = f.id === "FINDING" && run.summary ? run.summary : f.text;
+        d.appendChild(document.createTextNode(`${text} `));
         if (!SYNTHETIC.test(f.id)) d.appendChild(citeLink(f.id));
         for (const cid of f.cites) if (cid !== f.id) d.appendChild(citeLink(cid));
-        a.appendChild(d);
+        (index ? more : a).appendChild(d);
       }
+      if (res.facts.length > 1) a.appendChild(more);
       // When the run cannot answer, the server sends back what it CAN be
       // asked instead. Offering those as one click is the difference between
       // a dead end and a usable panel.
@@ -1057,13 +1084,15 @@ function labBriefing(run) {
     dl.appendChild(cell("What this lab does", g.plain));
     dl.appendChild(cell("Why it matters", g.why));
     dl.appendChild(cell("How to read the result", g.read_as));
-    box.appendChild(dl);
+    const more = el("details");
+    more.append(el("summary", "", "About this analysis"), dl);
+    box.appendChild(more);
   }
 
   const row = el("div", "row");
   row.style.marginTop = "12px";
   const out = el("div", "narration");
-  const btn = button("Explain this result in plain English", async () => {
+  const btn = button("Explain briefly", async () => {
     btn.disabled = true;
     btn.textContent = "Writing the explanation...";
     out.replaceChildren(el("p", "tiny muted", "Working from the figures that were already computed."));
@@ -1097,74 +1126,13 @@ function renderNarration(host, n) {
   for (const para of n.briefing) {
     host.appendChild(el("p", "narration-p", para));
   }
-  if (n.how_to_read_it) {
-    const t = el("p", "narration-p");
-    t.appendChild(el("strong", null, "How to read it. "));
-    t.appendChild(document.createTextNode(n.how_to_read_it));
-    host.appendChild(t);
-  }
   const foot = el("p", "tiny muted narration-foot");
-  foot.textContent = n.mode_label + (n.fallback_reason ? " - " + n.fallback_reason : "");
+  foot.textContent = n.mode_label;
   host.appendChild(foot);
   const dis = el("p", "tiny muted narration-foot");
   dis.textContent = n.disclaimer || "";
   host.appendChild(dis);
 }
-
-/* ------------------------------------------------------------------ *
- * Instrument figures. Each is derived from this run's own numbers, so
- * an empty or non-applicable run simply gets none.
- * ------------------------------------------------------------------ */
-
-function labFigures(run) {
-  const f = run.feature;
-  const wrap = el("section", "figures");
-
-  if (f === "genomics" || f === "pipeline") {
-    const ident = mval(run, "GN-M1") ?? mval(run, "PL-M1");
-    if (typeof ident === "number") {
-      const diverg = Math.max(0, Math.min(1, (100 - ident) / 100));
-      wrap.appendChild(plate(
-        "Aligned gene pair",
-        dnaHelix(Math.min(0.9, diverg * 12)),
-        `Schematic. The two sequences matched at ${ident}% of aligned positions; `
-        + "highlighted rungs are drawn in proportion to that divergence, not to individual sites."));
-    }
-    const win = (run.charts || []).find((c) => /window|diverg/i.test(c.id + " " + (c.title || "")));
-    if (win && win.series && win.series[0] && win.series[0].points) {
-      wrap.appendChild(plate(
-        "Where the differences sit along the gene",
-        alignmentRibbon(win.series[0].points.map((p) => (Array.isArray(p) ? p[1] : p.y))),
-        "Each column is one window of the alignment. Darker means more different in that stretch."));
-    }
-  }
-
-  if (f === "crispr" || f === "pipeline") {
-    const t = (run.tables || []).find((x) => /guide/i.test(x.id + " " + (x.title || "")));
-    const locus = mval(run, "CR-M1");
-    if (t && t.rows && t.rows.length) {
-      const cols = (t.columns || []).map((c) => String(c).toLowerCase());
-      const pi = cols.findIndex((c) => /pos|start|coord/.test(c));
-      const ri = cols.findIndex((c) => /risk/.test(c));
-      const sites = t.rows.map((r, i) => ({
-        pos: pi >= 0 ? Number(String(r[pi]).replace(/[^0-9.]/g, "")) : i,
-        risk: ri >= 0 ? r[ri] : "",
-      })).filter((x) => Number.isFinite(x.pos));
-      if (sites.length) {
-        const span = Math.max(...sites.map((x) => x.pos), 1);
-        wrap.appendChild(plate(
-          "Candidate cut sites along the locus",
-          guideTrack(sites, span),
-          "Each tick is a candidate guide at its position in the sequence. "
-          + "Red ticks were rejected by the safety audit."
-          + (typeof locus === "number" ? ` ${fmt(locus)} possible sites were scanned.` : "")));
-      }
-    }
-  }
-
-  return wrap.childNodes.length ? wrap : null;
-}
-
 
 /* ------------------------------------------------------------------ *
  * One-click real datasets.
@@ -1197,7 +1165,7 @@ function findField(formHost, name) {
 
 async function mountPresets(fid, formHost) {
   const all = await loadPresets();
-  const list = all[fid];
+  const list = all[fid]?.filter(p => Object.keys(p.fields || {}).length);
   if (!list || !list.length) return;
 
   const box = el("div", "presets");
@@ -1207,7 +1175,9 @@ async function mountPresets(fid, formHost) {
 
   const sel = el("select", null);
   sel.id = "preset-pick";
-  sel.appendChild(el("option", null, "Choose a dataset to load..."));
+  const placeholder = el("option", null, "Choose a dataset to load...");
+  placeholder.value = "";
+  sel.appendChild(placeholder);
   list.forEach((p, i) => {
     const o = el("option", null, p.label);
     o.value = String(i);
@@ -1218,17 +1188,25 @@ async function mountPresets(fid, formHost) {
   const note = el("p", "presets-note tiny muted");
   box.appendChild(note);
 
-  sel.addEventListener("change", async () => {
-    const p = list[Number(sel.value)];
+  let version = 0;
+  const clearSelection = () => {
+    version++;
+    sel.removeAttribute("aria-busy");
+    sel.value = "";
+    note.textContent = "";
+  };
+  formHost.addEventListener("input", event => {
+    if (event.target.matches("textarea, input[type=file]")) clearSelection();
+  });
+  async function loadPreset() {
+    const request = ++version;
+    sel.removeAttribute("aria-busy");
+    const p = sel.value === "" ? null : list[Number(sel.value)];
     if (!p) { note.textContent = ""; return; }
+    sel.setAttribute("aria-busy", "true");
+    note.classList.remove("presets-err");
     note.textContent = "Loading " + p.label + "...";
     const names = Object.keys(p.fields || {});
-    if (!names.length) {
-      // No files to load: the module's own cached fixture is the default.
-      for (const t of formHost.querySelectorAll("textarea")) t.value = "";
-      note.textContent = p.note;
-      return;
-    }
     try {
       // Fail loudly. Silently filling nothing would leave the note below
       // claiming a real dataset while the module quietly ran on its cached
@@ -1240,25 +1218,57 @@ async function mountPresets(fid, formHost) {
           "this module has no input field named " + missing.join(", ")
           + ", so nothing was loaded. The run would NOT have used this dataset.");
       }
-      for (const name of names) {
-        const target = findField(formHost, name);
+      const files = await Promise.all(names.map(async name => {
         const r = await fetch("/" + p.fields[name]);
         if (!r.ok) throw new Error(p.fields[name] + " returned " + r.status);
         const text = await r.text();
         if (!text.trim().startsWith(">")) {
           throw new Error(p.fields[name] + " did not come back as FASTA.");
         }
+        return [name, text];
+      }));
+      if (request !== version) return;
+      for (const [name, text] of files) {
+        const target = findField(formHost, name);
         target.value = text;
-        target.dispatchEvent(new Event("input", { bubbles: true }));
+        target.dispatchEvent(new Event("preset-loaded", {bubbles: true}));
+        const file = target.closest("label")?.querySelector("input[type=file]");
+        if (file) file.value = "";
       }
       note.textContent = p.note;
+      return true;
     } catch (e) {
+      if (request !== version) return;
+      sel.value = "";
       note.textContent = "Could not load this dataset: " + (e && e.message ? e.message : e);
       note.classList.add("presets-err");
+    } finally {
+      if (request === version) sel.removeAttribute("aria-busy");
     }
-  });
+  }
+  sel.addEventListener("change", loadPreset);
 
-  formHost.insertBefore(box, formHost.firstChild);
+  if (fid === "genomics") {
+    lab.textContent = "Or use a reference pair";
+    const tigerLion = list.findIndex(p => /tiger vs African lion/i.test(p.label));
+    if (tigerLion >= 0) {
+      const comparePair = button("Compare", async () => {
+        if (S.busy) return;
+        comparePair.disabled = true;
+        try {
+          sel.value = String(tigerLion);
+          sel.dispatchEvent(new Event("input", { bubbles: true }));
+          if (await loadPreset() && formHost.isConnected && !S.busy) {
+            await execute(fid);
+          }
+        } finally {
+          comparePair.disabled = false;
+        }
+      });
+      box.prepend(comparePair);
+    }
+    formHost.appendChild(box);
+  } else formHost.insertBefore(box, formHost.firstChild);
 }
 
 

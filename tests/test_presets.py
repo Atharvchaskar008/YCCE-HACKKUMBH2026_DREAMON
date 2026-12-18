@@ -23,7 +23,7 @@ def _panel_field_names(feature: str) -> set[str]:
     src = (ROOT / "features" / feature / "panel.js").read_text(encoding="utf-8")
     names = set(re.findall(r'\.name\s*=\s*"([^"]+)"', src))
     names |= set(re.findall(r'\.id\s*=\s*"([^"]+)"', src))
-    names |= set(re.findall(r'fastaBox\(\s*host\s*,\s*"([^"]+)"', src))
+    names |= set(re.findall(r'fastaBox\(\s*(?:host|pair)\s*,\s*"([^"]+)"', src))
     names |= set(re.findall(r'data-field="([^"]+)"', src))
     return names
 
