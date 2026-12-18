@@ -11,6 +11,7 @@ the published *form* of Doench-style on-target and CFD/MIT-style specificity
 models, with every weight declared in the citations. They are NOT the published
 trained lookup tables and must not be quoted as Doench Rule Set 2 or CFD proper.
 """
+from shared.eligibility import Criteria
 import json
 import re
 import time
@@ -198,6 +199,13 @@ def specificity(hits):
 
 
 def run(payload: dict) -> dict:
+    audit = Criteria()
+    audit.include("CR-reviewed", "Count every candidate in the completed risk report.",
+                  "The denominator must include rejected candidates to avoid selection bias.")
+    audit.exclude("CR-high", "Exclude HIGH risk classifications from the final set.",
+                  "The existing safety screen flags close off-target matches or insufficient "
+                  "aggregate specificity regardless of other scores.", "guides")
+
     pam = str(payload.get("pam", "NGG") or "NGG").upper()
     if pam not in PAM_PATTERNS:
         raise ValueError(f"pam must be one of {sorted(PAM_PATTERNS)}, got {pam!r}")
@@ -469,10 +477,13 @@ def run(payload: dict) -> dict:
                 f"Minimal collision-free multiplex set: {len(chosen)} guide(s), "
                 f"aggregate specificity {agg_spec}, modelled rescue efficiency {rescue_eff}.")
 
+    audit.record("CR-reviewed", passed=len(report))
+    audit.record("CR-high", removed=len(high))
     return {
+        "eligibility": audit.report(),
         "title": "Multiplex CRISPR safety designer",
         "headline": headline,
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites,
+        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
         "assumptions": [
             "On-target and specificity scores are declared-weight reimplementations of the "
             "published model FORM, not the published trained tables (see CR-S4, CR-S5).",

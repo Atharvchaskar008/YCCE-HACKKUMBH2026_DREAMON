@@ -13,6 +13,7 @@ RNG streams:
 Neutral drift is validated against the analytical Wright-Fisher expectation
 He(t) = He(0) * (1 - 1/(2*Ne))^t.
 """
+from shared.eligibility import Criteria
 import math
 import statistics
 
@@ -285,6 +286,14 @@ def _summarise(reps, g):
 
 
 def run(payload: dict) -> dict:
+    audit = Criteria()
+    for arm in ARMS:
+        audit.include(f"PO-survived-{arm}", f"Use survivors for final diversity in arm {arm}.",
+                      "An extinct population has no measurable final diversity.")
+        audit.exclude(f"PO-extinct-{arm}", f"Omit extinct replicates from arm {arm} final medians.",
+                      "Extinctions contribute to risk but cannot supply final genetic measurements.",
+                      "replicates")
+
     cfg = _parse(payload)
     g = cfg["generations"]
 
@@ -294,6 +303,11 @@ def run(payload: dict) -> dict:
             [_simulate(cfg, arm, rep) for rep in range(cfg["replicates"])], g)
 
     A, B, C, D = (results[k] for k in ARMS)
+    for arm, summary in results.items():
+        alive = summary["survived"]
+        lost = summary["replicates"] - alive
+        audit.record(f"PO-survived-{arm}", passed=alive, failed=lost)
+        audit.record(f"PO-extinct-{arm}", removed=lost)
 
     # ---- analytical Wright-Fisher validation of neutral drift
     # Ne must come from the census the population ACTUALLY realised, not from K:
@@ -488,9 +502,10 @@ def run(payload: dict) -> dict:
     ]
 
     return {
+        "eligibility": audit.report(),
         "title": "Population genetic-rescue optimizer - four arms",
         "headline": headline,
-        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites,
+        "metrics": metrics, "tables": tables, "charts": charts, "citations": cites + audit.citations(),
         "assumptions": [
             "Non-overlapping generations; no age or stage structure.",
             f"Inbreeding depression is {cfg['inbreeding_depression']} lethal equivalents, a "
