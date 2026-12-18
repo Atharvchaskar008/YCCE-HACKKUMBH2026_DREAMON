@@ -13,6 +13,7 @@ Written 18 December 2026, 16:00 IST. Mentoring round: **17:00**.
 |---|---|---|
 | **Member 1 — Ancient DNA & Genomics** | `features/genomics/`, `features/constraint/` (new), `data/ancient/` (new), `real_data/genomics/`, `tests/test_genomics*.py`, `tests/test_constraint.py`, `docs/harness/MEMBER-1-*.md` | anything under `features/habitat/`, `features/population/`, `features/trophic/`, `web/` |
 | **Member 2 — Rewilding Twin** | `features/habitat/`, `features/trophic/` (new), `data/iucn/` (new), `data/worldclim/` (new), `real_data/habitat/`, `tests/test_habitat*.py`, `tests/test_trophic.py`, `docs/harness/MEMBER-2-*.md` | anything under `features/genomics/`, `features/crispr/`, `features/constraint/`, `web/` |
+| **Member 3 — Validation & Stage** | `scripts/`, `run_eval.py`, `EVAL_REPORT.md`, new files under `tests/` | `features/` (any), `web/` |
 | **Atharv — UI/UX** | `web/` | `features/`, `shared/` |
 
 **Nobody edits** `shared/envelope.py`, `server.py`, `mcp_server.py` without saying so

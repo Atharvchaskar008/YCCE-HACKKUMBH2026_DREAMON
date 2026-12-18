@@ -6,6 +6,7 @@ Written 18 December 2026, 16:00 IST. Mentoring round: **17:00**.
 |---|---|---:|---|
 | **Member 1** | [Ancient DNA & Genomics](MEMBER-1-ANCIENT-GENOMICS.md) | 30 + share of 15 | **No extinct species anywhere in the pipeline** — and the problem statement is titled "endangered *and extinct*" |
 | **Member 2** | [Rewilding Twin](MEMBER-2-REWILDING-TWIN.md) | 20 + share of 15 | **"Trophic/carbon modeling" is carbon only** — there is no food web |
+| **Member 3** | [Validation & Stage Test](MEMBER-3-VALIDATION-AND-STAGE.md) | 15 + defends 25 and 20 | **Nobody has rehearsed the live stage test**, which is pass/fail |
 | **Atharv** | UI/UX, `web/` only | 10 | `web/inspector.js` holds an interactive sequence browser that **the dashboard never imports** |
 
 Everyone reads [SHARED-CONTRACT.md](SHARED-CONTRACT.md) once. It is short, and it is
@@ -39,8 +40,21 @@ Audited against the printed problem statement, not guessed.
 | Algorithmic Efficiency & Benchmarks | 15 | Strong — banded 10.3x faster, 23.5x less memory, k-mer index 65x, both proven identical |
 | Genome-Diff & Rewilding Command UX | 10 | **Weakest — the browser is unreachable** |
 
-Roughly **70-78 / 100** as it stands. The two harnesses above target the two
-weakest rows; the UX fix is a re-wire of code that already exists.
+Roughly **70-78 / 100** as it stands. Members 1 and 2 target the two weakest rows;
+Member 3 defends every row by proving the numbers hold on input we did not choose;
+the UX fix is a re-wire of code that already exists.
+
+### What each person is worth, honestly
+
+| Who | If they finish task A only | If they finish A and B |
+|---|---|---|
+| Member 1 | Closes the extinct-species gap — the title of the problem statement | + a damage-vs-evolution figure nobody else will have |
+| Member 2 | Makes the code match the claim the comment already makes | + the amplification ratio, which is the best single number in the project |
+| Member 3 | **Stops us failing the stage test** | + turns "we implemented our own" from an assertion into a measurement |
+| Atharv | Recovers 10 points of UX that were already built | + the maps paired with the browser, as the rubric words it |
+
+**Member 3's task A outranks everything.** A perfect scoresheet with a failed live
+demonstration scores nothing.
 
 ### Named datasets still missing
 
