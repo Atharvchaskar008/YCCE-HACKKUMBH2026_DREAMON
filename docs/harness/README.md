@@ -9,6 +9,11 @@ Written 18 December 2026, 16:00 IST. Mentoring round: **17:00**.
 | **Member 3** | [Validation & Stage Test](MEMBER-3-VALIDATION-AND-STAGE.md) | 15 + defends 25 and 20 | **Nobody has rehearsed the live stage test**, which is pass/fail |
 | **Atharv** | UI/UX, `web/` only | 10 | `web/inspector.js` holds an interactive sequence browser that **the dashboard never imports** |
 
+**Backend lane:** [`../BACKEND_HARNESS.md`](../BACKEND_HARNESS.md) — the prompt
+series that takes the backend to 100% of the SDG-02 sheet, with the pull-request
+procedure and the known fragilities.
+**Every term on the sheet:** [`../BIOLOGY_GLOSSARY.md`](../BIOLOGY_GLOSSARY.md).
+
 Everyone reads [SHARED-CONTRACT.md](SHARED-CONTRACT.md) once. It is short, and it is
 the only thing you need from outside your own file.
 
