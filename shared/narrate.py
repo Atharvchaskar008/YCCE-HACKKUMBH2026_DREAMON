@@ -381,13 +381,18 @@ SYSTEM_PROMPT = (
     "fluff, no marketing language, no exclamation marks, no 'exciting' or 'revolutionary'.\n"
     "6. Be honest about limits. If the result carries limitations, state the most "
     "important one plainly.\n"
+    "7. You will be given the complete list of numbers you are permitted to write. Any "
+    "number outside that list - including one you worked out yourself by adding, "
+    "subtracting, averaging or converting units - causes your whole answer to be "
+    "discarded. When in doubt, write 'most', 'a small number of' or 'roughly a quarter' "
+    "instead of a figure.\n"
     "Return JSON with keys: what_it_does (string, 2-3 sentences), why_it_matters (string, "
     "2-3 sentences), briefing (array of 3-5 strings, each a short plain-English paragraph "
     "about THIS specific result), how_to_read_it (string, 1-2 sentences)."
 )
 
 
-def narrate(result: dict, timeout: int = 20) -> dict:
+def narrate(result: dict, timeout: int = 32) -> dict:
     """Plain-English narration. Falls back to the deterministic briefing on any doubt."""
     base = deterministic_briefing(result)
     facts = computed_facts(result)
@@ -399,51 +404,71 @@ def narrate(result: dict, timeout: int = 20) -> dict:
 
     model = os.environ.get("DREAMON_GEMINI_MODEL", "gemini-3.5-flash")
     guide = lab_guide(facts["lab"])
-    body = {
-        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [{"role": "user", "parts": [{"text": (
-            f"Laboratory module: {facts['lab_title'] or facts['lab']}\n"
-            f"The question this module answers: {guide['question']}\n"
-            f"Reference description you may paraphrase: {guide['plain']}\n\n"
-            f"COMPUTED RESULT (the only numbers you may use):\n"
-            f"{json.dumps(facts, indent=2)}"
-        )}]}],
-        "generationConfig": {"temperature": 0.25, "responseMimeType": "application/json"},
-    }
 
-    req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    # Spelling the permitted numbers out explicitly raises compliance sharply.
+    # The check after the call is still the thing that enforces it - this only
+    # keeps the model from being rejected for an honest arithmetic habit.
+    permitted = sorted(_allowed_numbers(facts), key=lambda x: (len(x), x))
+    permitted_txt = ", ".join(p for p in permitted if len(p) <= 12)[:2600]
 
-    try:
+    endpoint = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={api_key}")
+
+    def _call(extra_instruction: str = ""):
+        body = {
+            "system_instruction": {"parts": [{"text": SYSTEM_PROMPT + extra_instruction}]},
+            "contents": [{"role": "user", "parts": [{"text": (
+                f"Laboratory module: {facts['lab_title'] or facts['lab']}\n"
+                f"The question this module answers: {guide['question']}\n"
+                f"Reference description you may paraphrase: {guide['plain']}\n\n"
+                f"COMPUTED RESULT (the only source of fact):\n"
+                f"{json.dumps(facts, indent=2)}\n\n"
+                f"THE COMPLETE LIST OF NUMBERS YOU MAY WRITE:\n{permitted_txt}\n"
+                f"Writing any other number discards your answer."
+            )}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+        }
+        req = urllib.request.Request(
+            endpoint, data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
-        text = payload["candidates"][0]["content"]["parts"][0]["text"]
-        parsed = json.loads(text)
-    except (urllib.error.URLError, urllib.error.HTTPError, KeyError,
-            IndexError, ValueError, TimeoutError) as exc:
-        base["fallback_reason"] = (
-            f"The narration service was unreachable ({type(exc).__name__}); "
-            "served the offline briefing instead. The figures are unaffected."
-        )
-        return base
+        return json.loads(payload["candidates"][0]["content"]["parts"][0]["text"])
 
-    briefing = [str(x).strip() for x in (parsed.get("briefing") or []) if str(x).strip()]
-    what = str(parsed.get("what_it_does") or "").strip()
-    why = str(parsed.get("why_it_matters") or "").strip()
-    how = str(parsed.get("how_to_read_it") or "").strip()
-
-    ok, invented = verify_numbers(" ".join(briefing + [what, why, how]), facts)
-    if not ok:
-        base["fallback_reason"] = (
-            "The narration was rejected because it contained "
-            f"{len(invented)} number(s) that are not in the computed result "
-            f"({', '.join(invented[:4])}). The offline briefing is shown instead."
+    attempts, last_invented = [], []
+    for attempt in range(2):
+        nudge = "" if attempt == 0 else (
+            "\nYOUR PREVIOUS ANSWER WAS DISCARDED because it contained these numbers, "
+            f"which are not permitted: {', '.join(last_invented[:6])}. Rewrite it using "
+            "words instead of those figures."
         )
-        base["numbers_verified"] = True
+        try:
+            parsed = _call(nudge)
+        except (urllib.error.URLError, urllib.error.HTTPError, KeyError,
+                IndexError, ValueError, TimeoutError) as exc:
+            base["fallback_reason"] = (
+                f"The narration service was unreachable ({type(exc).__name__}); "
+                "served the offline briefing instead. The figures are unaffected."
+            )
+            return base
+
+        briefing = [str(x).strip() for x in (parsed.get("briefing") or []) if str(x).strip()]
+        what = str(parsed.get("what_it_does") or "").strip()
+        why = str(parsed.get("why_it_matters") or "").strip()
+        how = str(parsed.get("how_to_read_it") or "").strip()
+
+        ok, invented = verify_numbers(" ".join(briefing + [what, why, how]), facts)
+        if ok and briefing:
+            break
+        last_invented = invented
+        attempts.append(len(invented))
+    else:
+        base["fallback_reason"] = (
+            "The narration was checked against the computed figures and rejected twice "
+            f"(it introduced numbers that are not in the result: {', '.join(last_invented[:4])}). "
+            "The offline briefing is shown instead - the figures are unaffected."
+        )
         return base
 
     if not briefing:

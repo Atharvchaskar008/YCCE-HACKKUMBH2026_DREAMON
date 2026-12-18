@@ -283,3 +283,93 @@ td.unknown, .is-unknown { color: var(--text-secondary); font-style: italic; }
   .print-only h1 { font-size: 18px; margin: 0 0 6px; }
   .print-only h2 { font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
 }
+
+/* ------------------------------------------------------------------ *
+ * Plain-English briefing and instrument figures.
+ * Deliberately quiet: this sits above the numbers, so it must read as
+ * part of the instrument, not as a callout competing with the data.
+ * ------------------------------------------------------------------ */
+
+.briefing {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--series-1);
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 18px 20px;
+  margin: 18px 0;
+}
+.briefing-h {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--text-secondary);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.briefing-q {
+  font-family: Spectral, Georgia, serif;
+  font-size: 19px;
+  line-height: 1.45;
+  margin: 0 0 16px;
+  color: var(--text-primary);
+}
+.briefing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px 26px;
+}
+.briefing-cell h3 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--text-secondary);
+  margin: 0 0 5px;
+  font-weight: 600;
+}
+.briefing-cell p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+.narration { margin-top: 14px; }
+.narration-p {
+  margin: 0 0 11px;
+  font-size: 14.5px;
+  line-height: 1.68;
+  max-width: 68ch;
+}
+.narration-foot { margin: 2px 0 0; }
+
+.figures { margin: 20px 0; display: grid; gap: 18px; }
+.bioplate {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px 16px 12px;
+  background: var(--surface-1);
+}
+.bioplate-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+.bioplate-cap {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  max-width: 76ch;
+}
+.biovis { overflow: visible; }
+
+/* Figure inks. The helix uses the page's own series colour so it cannot
+   drift out of the validated palette; --rung is a recessive structural ink. */
+:root { --rung: #c9cdd4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --rung: #3a4049; } }
+[data-theme="dark"] { --rung: #3a4049; }
+
+@media (prefers-reduced-motion: reduce) { .biovis * { animation: none !important; } }

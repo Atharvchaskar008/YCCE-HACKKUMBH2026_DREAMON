@@ -9,6 +9,7 @@
 import { el, button } from "./shared/ui.js";
 import { metricRow, dataTable, bulletList, citeLink } from "./shared/render.js";
 import { drawChart, SEQ } from "./shared/charts.js";
+import { dnaHelix, alignmentRibbon, guideTrack, plate } from "./shared/biovis.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -126,6 +127,7 @@ const meta = (fid) => Object.assign({}, FALLBACK, VIEW[fid] || {});
 /* ----------------------------------------------------------------- boot */
 async function boot() {
   const info = await api("/api/features");
+  await loadLabGuide();
   S.features = info.features;
   S.defaultSeed = info.default_seed;
   renderRail();
@@ -499,6 +501,9 @@ function showResult(run) {
   host.replaceChildren();
 
   host.appendChild(plainAnswer(run));
+  host.appendChild(labBriefing(run));
+  const fig = labFigures(run);
+  if (fig) host.appendChild(fig);
 
   const m = meta(run.feature);
   const pair = (m.pair || [])
@@ -904,3 +909,153 @@ boot().catch((e) => {
     `${e.message}. Check that python server.py is still running, then reload.`));
   host.appendChild(b);
 });
+
+
+/* ------------------------------------------------------------------ *
+ * Plain English, for a reader with no biology.
+ *
+ * Two layers. The static description of what the lab is for is served
+ * from the server's own guide and needs no network beyond the page load.
+ * The per-result briefing is requested on demand; if the narration
+ * service is unreachable the server returns its offline briefing, so the
+ * button never fails and never leaves the user without an explanation.
+ * ------------------------------------------------------------------ */
+
+let LABGUIDE = null;
+
+export async function loadLabGuide() {
+  if (LABGUIDE) return LABGUIDE;
+  try {
+    const r = await fetch("/api/labguide");
+    LABGUIDE = (await r.json()).labs || {};
+  } catch { LABGUIDE = {}; }
+  return LABGUIDE;
+}
+
+function labBriefing(run) {
+  const g = (LABGUIDE && LABGUIDE[run.feature]) || null;
+  const box = el("section", "briefing");
+  box.setAttribute("aria-label", "What this means");
+
+  const head = el("h2", "briefing-h", "What this means");
+  box.appendChild(head);
+
+  if (g) {
+    box.appendChild(el("p", "briefing-q", g.question));
+    const dl = el("div", "briefing-grid");
+    const cell = (k, v) => {
+      const c = el("div", "briefing-cell");
+      c.appendChild(el("h3", null, k));
+      c.appendChild(el("p", null, v));
+      return c;
+    };
+    dl.appendChild(cell("What this lab does", g.plain));
+    dl.appendChild(cell("Why it matters", g.why));
+    dl.appendChild(cell("How to read the result", g.read_as));
+    box.appendChild(dl);
+  }
+
+  const row = el("div", "row");
+  row.style.marginTop = "12px";
+  const out = el("div", "narration");
+  const btn = button("Explain this result in plain English", async () => {
+    btn.disabled = true;
+    btn.textContent = "Writing the explanation...";
+    out.replaceChildren(el("p", "tiny muted", "Working from the figures that were already computed."));
+    try {
+      const r = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_id: run.run_id }),
+      });
+      renderNarration(out, await r.json());
+    } catch (e) {
+      out.replaceChildren(el("p", "warn",
+        "The explanation could not be fetched: " + (e && e.message ? e.message : e)
+        + ". The figures below are unaffected."));
+    }
+    btn.disabled = false;
+    btn.textContent = "Explain this result again";
+  });
+  row.appendChild(btn);
+  box.appendChild(row);
+  box.appendChild(out);
+  return box;
+}
+
+function renderNarration(host, n) {
+  host.replaceChildren();
+  if (!n || !n.briefing) {
+    host.appendChild(el("p", "warn", "No explanation was returned."));
+    return;
+  }
+  for (const para of n.briefing) {
+    host.appendChild(el("p", "narration-p", para));
+  }
+  if (n.how_to_read_it) {
+    const t = el("p", "narration-p");
+    t.appendChild(el("strong", null, "How to read it. "));
+    t.appendChild(document.createTextNode(n.how_to_read_it));
+    host.appendChild(t);
+  }
+  const foot = el("p", "tiny muted narration-foot");
+  foot.textContent = n.mode_label + (n.fallback_reason ? " - " + n.fallback_reason : "");
+  host.appendChild(foot);
+  const dis = el("p", "tiny muted narration-foot");
+  dis.textContent = n.disclaimer || "";
+  host.appendChild(dis);
+}
+
+/* ------------------------------------------------------------------ *
+ * Instrument figures. Each is derived from this run's own numbers, so
+ * an empty or non-applicable run simply gets none.
+ * ------------------------------------------------------------------ */
+
+function labFigures(run) {
+  const f = run.feature;
+  const wrap = el("section", "figures");
+
+  if (f === "genomics" || f === "pipeline") {
+    const ident = mval(run, "GN-M1") ?? mval(run, "PL-M1");
+    if (typeof ident === "number") {
+      const diverg = Math.max(0, Math.min(1, (100 - ident) / 100));
+      wrap.appendChild(plate(
+        "Aligned gene pair",
+        dnaHelix(Math.min(0.9, diverg * 12)),
+        `Schematic. The two sequences matched at ${ident}% of aligned positions; `
+        + "highlighted rungs are drawn in proportion to that divergence, not to individual sites."));
+    }
+    const win = (run.charts || []).find((c) => /window|diverg/i.test(c.id + " " + (c.title || "")));
+    if (win && win.series && win.series[0] && win.series[0].points) {
+      wrap.appendChild(plate(
+        "Where the differences sit along the gene",
+        alignmentRibbon(win.series[0].points.map((p) => (Array.isArray(p) ? p[1] : p.y))),
+        "Each column is one window of the alignment. Darker means more different in that stretch."));
+    }
+  }
+
+  if (f === "crispr" || f === "pipeline") {
+    const t = (run.tables || []).find((x) => /guide/i.test(x.id + " " + (x.title || "")));
+    const locus = mval(run, "CR-M1");
+    if (t && t.rows && t.rows.length) {
+      const cols = (t.columns || []).map((c) => String(c).toLowerCase());
+      const pi = cols.findIndex((c) => /pos|start|coord/.test(c));
+      const ri = cols.findIndex((c) => /risk/.test(c));
+      const sites = t.rows.map((r, i) => ({
+        pos: pi >= 0 ? Number(String(r[pi]).replace(/[^0-9.]/g, "")) : i,
+        risk: ri >= 0 ? r[ri] : "",
+      })).filter((x) => Number.isFinite(x.pos));
+      if (sites.length) {
+        const span = Math.max(...sites.map((x) => x.pos), 1);
+        wrap.appendChild(plate(
+          "Candidate cut sites along the locus",
+          guideTrack(sites, span),
+          "Each tick is a candidate guide at its position in the sequence. "
+          + "Red ticks were rejected by the safety audit."
+          + (typeof locus === "number" ? ` ${fmt(locus)} possible sites were scanned.` : "")));
+      }
+    }
+  }
+
+  return wrap.childNodes.length ? wrap : null;
+}
