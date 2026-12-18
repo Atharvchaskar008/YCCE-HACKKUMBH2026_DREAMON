@@ -81,17 +81,28 @@ function decode(run) {
       crossing ? "Wildlife " + crossing : removed ? "Removed" : critical ? "Critical" : "Non-critical";
     const piece = !before && pieces.get(regions[i]);
     const region = piece ? ` · Region ${piece[0]} (${piece[1]} cells)` : "";
-    let coordinates = "";
+    let coordinates = "", centre = null;
     if (bounds) {
       const [w, s, e, n] = bounds;
-      coordinates = ` · Lat ${(n - (r + .5) * (n - s) / rows).toFixed(6)}°` +
-        ` · Lon ${(w + (c + .5) * (e - w) / cols).toFixed(6)}°`;
+      const lat = (n - (r + .5) * (n - s) / rows).toFixed(6);
+      const lon = (w + (c + .5) * (e - w) / cols).toFixed(6);
+      centre = lat + "," + lon;
+      coordinates = ` · Lat ${lat}° · Lon ${lon}°`;
     }
-    return { kind, piece, critical, removed, crossing, coordinates,
+    return { kind, piece, critical, removed, crossing, coordinates, centre,
       text: `${label(r, c)} · ${kind} · HSI ${x ?? "unknown"}${region}${coordinates}` };
   }
   return { source, threshold, unknown, bounds, rows, cols, id, position, cuts, originalCuts,
     pieces, blocked, highway, crossings, overpasses, hsi, regions, table, describe };
+}
+
+function mapLink(centre) {
+  const link = el("a", "tiny", "Open in Google Maps ↗");
+  link.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(centre);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = "Opens Google Maps online with this cell’s centre coordinates";
+  return link;
 }
 
 // Rasterise only the visible window. Long narrow corridors stay scrollable.
@@ -489,6 +500,7 @@ export function renderResult(host, result) {
       });
       restore.disabled = !cell.removed;
       info.replaceChildren(el("span", "tiny muted", label(...position(i)) + cell.coordinates),
+        ...(cell.centre ? [mapLink(cell.centre)] : []),
         el("strong", "", cell.kind + (cut ? " · Rank " + cut[0] : "")),
         el("p", "", explanation), remove, restore);
       maps.forEach(m => m.reveal());
@@ -536,6 +548,7 @@ export function renderResult(host, result) {
       const location = label(...position(i));
       popup.setAttribute("aria-label", location);
       popup.replaceChildren(el("strong", "", location));
+      if (model.bounds) popup.append(mapLink(describe(i).centre));
       const candidate = candidates.find(([,r,c]) => model.id(r-1,c-1) === i);
       if (candidate) {
         popup.append(el("div", "", "You can simulate a wildlife underpass or green bridge here."),

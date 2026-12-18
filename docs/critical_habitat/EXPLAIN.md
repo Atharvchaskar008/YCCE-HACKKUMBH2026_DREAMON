@@ -51,6 +51,8 @@ Pick one source. The five maps in [synthetic.json](../../data/critical_habitat/s
 
 A custom grid is a rectangular JSON array of numbers from 0 to 1. Use `null` for unknown. Paste `[[1,0.5,1],[1,null,1]]` to try it. In custom mode you may also supply an object with `grid` and `bounds` fields. Bounds are WGS84 outer edges in west, south, east, north order. The panel interpolates cell centres on a regular north-up grid. It rejects reversed or out-of-range bounds. Supply no coordinates if the map has no geographic reference. Area percentages assume equal cell areas, so wide latitude ranges need an equal-area preprocessing step.
 
+For a custom grid with valid WGS84 bounds, **Open in Google Maps** opens the selected cell centre in a new tab. Clicking the link shares those coordinates with Google. Use only public or approved locations. No map request is needed for analysis. The built-in synthetic examples have no real locations. The link follows [Google's Maps URL format](https://developers.google.com/maps/documentation/urls/get-started).
+
 The local server accepts this JSON at `POST /api/run`. The direct Python entry point is `features.critical_habitat.feature.run(payload)`.
 
 ```json
