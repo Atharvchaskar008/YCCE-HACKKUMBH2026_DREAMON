@@ -449,6 +449,8 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         if path == "/":
+            return self._file("web/landing.html")
+        if path in ("/dashboard", "/dashboard/"):
             return self._file("web/index.html")
         if path == "/api/species":
             return self._send(200, load_species_catalogue())
