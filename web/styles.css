@@ -402,3 +402,4 @@ td.unknown, .is-unknown { color: var(--text-secondary); font-style: italic; }
   max-width: 100%;
 }
 .presets-note { margin: 2px 0 0; line-height: 1.55; max-width: 74ch; }
+.presets-err { color: var(--critical); }

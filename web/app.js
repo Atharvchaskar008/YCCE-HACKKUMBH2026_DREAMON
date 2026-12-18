@@ -1126,17 +1126,31 @@ async function mountPresets(fid, formHost) {
       return;
     }
     try {
+      // Fail loudly. Silently filling nothing would leave the note below
+      // claiming a real dataset while the module quietly ran on its cached
+      // fixture - the worst possible failure for a tool whose whole point is
+      // that the screen says where the figures came from.
+      const missing = names.filter((n) => !findField(formHost, n));
+      if (missing.length) {
+        throw new Error(
+          "this module has no input field named " + missing.join(", ")
+          + ", so nothing was loaded. The run would NOT have used this dataset.");
+      }
       for (const name of names) {
         const target = findField(formHost, name);
-        if (!target) continue;
         const r = await fetch("/" + p.fields[name]);
         if (!r.ok) throw new Error(p.fields[name] + " returned " + r.status);
-        target.value = await r.text();
+        const text = await r.text();
+        if (!text.trim().startsWith(">")) {
+          throw new Error(p.fields[name] + " did not come back as FASTA.");
+        }
+        target.value = text;
         target.dispatchEvent(new Event("input", { bubbles: true }));
       }
       note.textContent = p.note;
     } catch (e) {
       note.textContent = "Could not load this dataset: " + (e && e.message ? e.message : e);
+      note.classList.add("presets-err");
     }
   });
 

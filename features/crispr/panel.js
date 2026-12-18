@@ -12,6 +12,7 @@ export function renderForm(host) {
   s.appendChild(document.createTextNode(" - scanned for PAM sites and off-targets"));
   wrap.appendChild(s);
   const ta = el("textarea");
+  ta.name = "genome_fasta";
   ta.rows = 3;
   ta.placeholder = ">header\nACGT...   (leave empty to use the cached genome with planted decoys)";
   wrap.appendChild(ta);
@@ -34,6 +35,7 @@ export function renderForm(host) {
   gs.appendChild(document.createTextNode(" - 20 nt each, comma or space separated; empty = auto"));
   gw.appendChild(gs);
   const gta = el("textarea");
+  gta.name = "guides";
   gta.rows = 2;
   gta.placeholder = "GACCTGGTACCAGTTGCGAT, TTGCCAAGGTCGATACCGTA";
   gw.appendChild(gta);
