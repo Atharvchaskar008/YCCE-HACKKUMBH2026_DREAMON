@@ -148,7 +148,7 @@ def _post_json(base, path, payload):
         return e.code, json.loads(e.read())
 
 
-def test_http_inspector_copilot_species_and_export_assets(http_server):
+def test_http_inspector_copilot_species_and_measurement_assets(http_server):
     # Species endpoint
     sp = json.loads(urllib.request.urlopen(http_server + "/api/species").read())
     assert sp["species"]
@@ -184,4 +184,7 @@ def test_http_inspector_copilot_species_and_export_assets(http_server):
     # Frontend inspector module served
     js = urllib.request.urlopen(http_server + "/web/inspector.js").read().decode("utf-8")
     assert "mountInspector" in js
-    assert "window.print()" in js
+    assert "measurements_only: true" in js
+    assert "Assessment Export" not in js
+    reports = urllib.request.urlopen(http_server + "/web/shared/reports.js").read().decode("utf-8")
+    assert "window.print()" in reports
