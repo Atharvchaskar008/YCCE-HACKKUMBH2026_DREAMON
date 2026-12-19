@@ -138,7 +138,7 @@ time legitimately differs between machines.
 | `field/` | the installable offline field app (PWA) in English, Marathi and Hindi |
 | `data/` | synthetic fixtures with **planted ground truth** — the scoring rig |
 | `real_data/` | real Ensembl / NCBI / GBIF / ERA5 data — no ground truth to score against |
-| `tests/` | 29 test files, 460 checks |
+| `tests/` | 30 test files, 482 checks |
 | `scripts/` | benchmarks and the two external cross-checks |
 | `docs/` | glossary, harnesses, MCP guide |
 
@@ -541,10 +541,10 @@ It declines to claim `met`. That behaviour is the system working, not failing.
 
 ---
 
-## 10. `tests/` — 29 files, 460 checks
+## 10. `tests/` — 30 files, 482 checks
 
 ```bash
-python -m pytest -q tests/        # 460 passed
+python -m pytest -q tests/        # 482 passed
 ```
 
 | Area | Files |
@@ -557,6 +557,7 @@ python -m pytest -q tests/        # 460 passed
 | integrity | `test_decision.py`, `test_eligibility.py`, `test_provenance.py`, `test_sensitivity.py` |
 | surfaces | `test_integration.py`, `test_mcp.py`, `test_presets.py`, `test_field.py`, `test_ask.py`, `test_hosted_history.py` |
 | external checks | `test_crosschecks.py`, `test_real_data.py`, `test_stage_rehearsal.py` |
+| **unseen input** | **`test_unseen_input.py`** — plants its own ground truth from seeds no other test uses, so nothing can be replayed from a fixture |
 
 `test_presets.py` exists because of a real bug: a CRISPR preset silently filled nothing
 (the textarea had no `name` attribute), so the note claimed a "real Ensembl locus" while
@@ -569,7 +570,7 @@ reintroduced.
 
 ```bash
 python server.py                                   # dashboard on 127.0.0.1:8765
-python -m pytest -q tests/                         # 460 checks
+python -m pytest -q tests/                         # 482 checks
 python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42
 python scripts/benchmark.py                        # the speed and memory table
 python scripts/validate_population.py              # vs msprime 1.4.5

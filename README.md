@@ -47,7 +47,7 @@ still missing, and which of the three hard disqualifiers are cleared (all of the
 
 ```bash
 python server.py             # serves on 127.0.0.1:8765
-python -m pytest -q tests/   # must report 181 passed
+python -m pytest -q tests/   # must report 482 passed
 ```
 
 ---
@@ -515,7 +515,7 @@ flowchart TB
 
 ## Testing & benchmarking
 
-Run tests from a second terminal using the same Python interpreter (**198 passed** across the full `python -m pytest -q` suite). **If a server is already running on port `8765`, stop it before running HTTP integration tests** (otherwise tests probing `:8765` will hit the existing process instead of the test fixture), then restart `server.py` afterward.
+Run tests from a second terminal using the same Python interpreter (**482 passed** across the full `python -m pytest -q` suite). **If a server is already running on port `8765`, stop it before running HTTP integration tests** (otherwise tests probing `:8765` will hit the existing process instead of the test fixture), then restart `server.py` afterward.
 
 ```bash
 python -m pytest -q
