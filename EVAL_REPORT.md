@@ -51,7 +51,7 @@ so nothing is replayed from a lookup table (section 11.1). Handed input it canno
 the gate returns `partial` and says why, rather than claiming `met`.
 
 **Reproduce.** `python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42`
-· `python -m pytest -q tests/` -> **460 passed** · offline, no API key.
+· `python -m pytest -q tests/` -> **482 passed** · offline, no API key.
 
 **What this does not show.** Population founders are synthetic; on-target scoring is
 uncalibrated; Cas-OFFinder was not run; the trophic ratio is 0.9575, **below 1**, and
@@ -372,6 +372,17 @@ repo, and posted to the running server.
 Exact recovery, and the figures differ from the cached fixture's (94.57%, 12 nonsyn, 35
 syn), which is the direct evidence that nothing is replayed from a lookup table.
 
+This check now runs on every push as **`tests/test_unseen_input.py`** (22 tests). It
+also runs on its own as a CLI check:
+
+```bash
+python tests/test_unseen_input.py
+```
+
+It covers all three of the claims a reviewer is most likely to probe: coding-diff
+extraction on an unseen ortholog pair, off-target recovery at exact coordinates with
+a collision-free multiplex set, and a +2.5 C shock inside the rewilding simulator.
+
 A first attempt at this check swapped whole codons at random and recovered 7 of 9
 nonsynonymous edits. That was the **test generator's** fault, not the engine's: random
 codon swaps created local similarity, the banded aligner legitimately chose an equally
@@ -413,7 +424,7 @@ makes the alternative impossible: a gate claiming `met` without an evidence stri
 | Freeze tag | `v1.0.0-freeze` |
 | Freeze commit | recorded by the tag; `git rev-list -n1 v1.0.0-freeze` |
 | Headline reproduces with | `python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42` |
-| Test suite at freeze | `python -m pytest -q tests/` -> **460 passed** |
+| Test suite at freeze | `python -m pytest -q tests/` -> **482 passed** |
 | Engine | Python 3.14.0, numpy 2.4.3, scipy 1.17.1 |
 | Platform | Windows 11, local loopback only, no network, no API key |
 
@@ -423,7 +434,7 @@ sits 117 commits behind. Use `v1.0.0-freeze`.
 To cut the freeze:
 
 ```bash
-python -m pytest -q tests/          # must report 460 passed
+python -m pytest -q tests/          # must report 482 passed
 git tag -a v1.0.0-freeze -m "HackKumbh 2026 submission freeze"
 git push origin v1.0.0-freeze
 ```
