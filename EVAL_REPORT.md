@@ -55,7 +55,7 @@ the gate returns `partial` and says why, rather than claiming `met`.
 
 **What this does not show.** Population founders are synthetic; on-target scoring is
 uncalibrated; Cas-OFFinder was not run; the trophic ratio is 0.9575, **below 1**, and
-must not be called amplification. Full list in section 10.
+**it must not be described as amplification**. Full list in section 10.
 
 ---
 
