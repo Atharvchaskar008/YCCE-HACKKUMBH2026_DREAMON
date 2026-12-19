@@ -421,20 +421,29 @@ makes the alternative impossible: a gate claiming `met` without an evidence stri
 
 | | |
 |---|---|
-| Freeze tag | `v1.0.0-freeze` |
-| Freeze commit | recorded by the tag; `git rev-list -n1 v1.0.0-freeze` |
+| Freeze tag | **`v1.0.1-freeze`** |
+| Freeze commit | recorded by the tag; `git rev-list -n1 v1.0.1-freeze` |
 | Headline reproduces with | `python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42` |
 | Test suite at freeze | `python -m pytest -q tests/` -> **482 passed** |
 | Engine | Python 3.14.0, numpy 2.4.3, scipy 1.17.1 |
 | Platform | Windows 11, local loopback only, no network, no API key |
 
-An earlier tag `v1.0.0` exists from mid-build and is **not** the submission freeze; it
-sits 117 commits behind. Use `v1.0.0-freeze`.
+Two earlier tags exist and **neither is the submission freeze**:
 
-To cut the freeze:
+| Tag | Why not |
+|---|---|
+| `v1.0.0` | from mid-build, 117 commits behind |
+| `v1.0.0-freeze` | cut before `tests/test_unseen_input.py` existed, so it is missing the 22 unseen-input checks |
+
+**Use `v1.0.1-freeze`.** It is the first tag that contains the full 482-test suite.
+
+To cut a freeze:
 
 ```bash
 python -m pytest -q tests/          # must report 482 passed
-git tag -a v1.0.0-freeze -m "HackKumbh 2026 submission freeze"
-git push origin v1.0.0-freeze
+git tag -a v1.0.1-freeze -m "HackKumbh 2026 submission freeze"
+git push origin v1.0.1-freeze
 ```
+
+A tag is only honest while the tree below it is unchanged. If anything is pushed to
+`main` afterwards, the tag is stale and the next freeze takes the next patch number.
