@@ -575,6 +575,7 @@ See [`EVAL_REPORT.md`](EVAL_REPORT.md) and [`docs/DECISIONS.md`](docs/DECISIONS.
 
 ## Additional documentation
 
+- [`CODEBASE_EXPLAINED.md`](CODEBASE_EXPLAINED.md) — **Start here to read the code.** What every file does, how each calculation works, and where every number comes from
 - [`docs/MENTOR_BRIEF.md`](docs/MENTOR_BRIEF.md) — Plain-English project overview, real-data proof, and current status
 - [`docs/MCP_SERVER.md`](docs/MCP_SERVER.md) — MCP architecture, tool/resource catalogue, data honesty table, and ranked data roadmap
 - [`EVAL_REPORT.md`](EVAL_REPORT.md) — One-page quantitative evaluation, baselines, and gap audit

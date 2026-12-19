@@ -293,3 +293,93 @@ of this report is worth believing.
 | **On-target scoring is not calibrated** | See 9.4. |
 | **Cas-OFFinder was not run** | See 9.3. |
 | **Marathi and Hindi are unreviewed** | The field interface ships three languages; the incident categories have not been checked by a native speaker, and those are the words the job is done in. |
+
+---
+
+## 11. Dataset definition and the scoring boundary
+
+**There is no model training in this project**, so there is no train/dev/test split and
+no leakage in the machine-learning sense: nothing is fitted, so nothing can memorise a
+test set. What does exist is a **scoring boundary**, stated here explicitly.
+
+| Source | Ground truth | Role | Can it inflate a score? |
+|---|---|---|---|
+| `data/` | **planted by us, known exactly** | the measuring instrument: 12/12 variants, 11/11 off-targets, 2/2 decoys | It defines the score. Disclosed everywhere; the planted truth is what makes a 100% recovery claim auditable. |
+| `real_data/` | none | proves the identical code path runs on real Ensembl / NCBI / GBIF / ERA5 / Copernicus data | No. Nothing is scored against it; it is checked for plausibility only (felid phylogeny recovered). |
+| Anything a judge uploads | none | live demonstration | No. The engine recomputes every figure and the gate **downgrades itself** - see 11.2. |
+
+No sequence in `data/` appears in `real_data/`, and no cached result is keyed by input
+content: `shared/envelope.py` hashes the inputs to identify a run, never to look one up.
+
+### 11.1 Exact recovery on a fresh, unseen input
+
+An ortholog pair was generated from seed `987654321` / `13572468` - seeds this repository
+has never used - with 22 single-nucleotide edits planted by the generator, not by the
+repo, and posted to the running server.
+
+| | Planted | Engine reported |
+|---|---:|---:|
+| Substitutions | 22 | **22** |
+| Nonsynonymous | 10 | **10** |
+| Synonymous | 12 | **12** |
+| Indels | 0 | **0** |
+| Identity | - | 98.171% |
+
+Exact recovery, and the figures differ from the cached fixture's (94.57%, 12 nonsyn, 35
+syn), which is the direct evidence that nothing is replayed from a lookup table.
+
+A first attempt at this check swapped whole codons at random and recovered 7 of 9
+nonsynonymous edits. That was the **test generator's** fault, not the engine's: random
+codon swaps created local similarity, the banded aligner legitimately chose an equally
+scoring gapped path, and 2 indels shifted the reading frame. Single-nucleotide edits -
+which cannot induce a gap - recover exactly. Recorded here rather than quietly dropped.
+
+### 11.2 The gate refuses to over-claim on unscoreable input
+
+On uploaded input with no planted truth, `molecular-comparison` returns:
+
+```json
+{ "id": "molecular-comparison", "state": "partial",
+  "evidence": "identity 97.837% over 1202 columns, Ti/Tv 1.889, 7 nonsynonymous loci
+               with donor alleles; uploaded input has no planted ground truth, so
+               correctness is shown by the cached audit run instead" }
+```
+
+It reports what it measured and declines to claim `met`. `shared/envelope.py::validate_gates`
+makes the alternative impossible: a gate claiming `met` without an evidence string raises.
+
+### 11.3 No hidden demo path
+
+- Uploaded FASTA and the cached fixture enter the **same** `run(payload)` function; there
+  is no branch that detects a demo input.
+- Seeds are explicit in the payload and echoed in the envelope.
+- `tests/test_presets.py` exists because a preset once silently filled nothing while its
+  note claimed a real locus. The test was confirmed to fail when that bug is reintroduced.
+- The demo needs **no network**: the only outbound calls in the tree are the opt-in Gemini
+  rewrite (`shared/narrate.py`) and Europe PMC (`features/inspector/evidence.py`), neither
+  of which is in the arithmetic path. With no API key the deterministic offline briefing
+  runs and every number is unchanged.
+
+---
+
+## 12. Submission freeze
+
+| | |
+|---|---|
+| Freeze tag | `v1.0.0-freeze` |
+| Freeze commit | recorded by the tag; `git rev-list -n1 v1.0.0-freeze` |
+| Headline reproduces with | `python run_eval.py --species-bundle cached --delta-temp 2.5 --seed 42` |
+| Test suite at freeze | `python -m pytest -q tests/` -> **460 passed** |
+| Engine | Python 3.14.0, numpy 2.4.3, scipy 1.17.1 |
+| Platform | Windows 11, local loopback only, no network, no API key |
+
+An earlier tag `v1.0.0` exists from mid-build and is **not** the submission freeze; it
+sits 117 commits behind. Use `v1.0.0-freeze`.
+
+To cut the freeze:
+
+```bash
+python -m pytest -q tests/          # must report 460 passed
+git tag -a v1.0.0-freeze -m "HackKumbh 2026 submission freeze"
+git push origin v1.0.0-freeze
+```
